@@ -31,4 +31,8 @@ class Branch extends Model
     {
         return $this->hasMany(Student::class);
     }
+
+    public function transportRoutes(): HasMany { return $this->hasMany(TransportRoute::class); }
+    public function transportVehicles(): HasMany { return $this->hasMany(TransportVehicle::class); }
+    public function libraryBookCopies(): HasMany { return $this->hasMany(LibraryBookCopy::class); }
 }
