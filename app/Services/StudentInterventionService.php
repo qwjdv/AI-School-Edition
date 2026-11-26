@@ -201,6 +201,32 @@ class StudentInterventionService
             $this->recordAudit($intervention, $actorUserId, 'student_intervention.completed',
                 ['status' => $oldStatus], ['status' => 'completed', 'effectiveness' => $validated['effectiveness']]);
 
+            if ($intervention->alert_id) {
+                $alert = StudentAlert::query()->lockForUpdate()->findOrFail($intervention->alert_id);
+
+                StudentAlertEvent::create([
+                    'alert_id' => $alert->id,
+                    'actor_user_id' => $actorUserId,
+                    'event_type' => 'comment_added',
+                    'from_status' => $alert->status,
+                    'to_status' => $alert->status,
+                    'note' => 'اكتمل التدخل الطلابي: '.$intervention->title.'. النتيجة: '.$validated['outcome'],
+                    'metadata' => [
+                        'intervention_id' => $intervention->id,
+                        'effectiveness' => $validated['effectiveness'],
+                    ],
+                    'occurred_at' => now(),
+                ]);
+
+                $this->recordAlertAudit($alert, $actorUserId, 'student_alert.intervention_completed',
+                    ['status' => $alert->status],
+                    [
+                        'status' => $alert->status,
+                        'intervention_id' => $intervention->id,
+                        'effectiveness' => $validated['effectiveness'],
+                    ]);
+            }
+
             return $intervention->refresh();
         });
     }
