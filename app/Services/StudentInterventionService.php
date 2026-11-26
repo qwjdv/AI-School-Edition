@@ -71,39 +71,38 @@ class StudentInterventionService
                     'alert_id' => 'التنبيه لا يعود إلى الطالب المحدد.',
                 ]);
             }
-            if (!empty($validated['enrollment_id'])
-                && $alert->enrollment_id !== null
-                && (int) $alert->enrollment_id !== (int) $validated['enrollment_id']) {
-                throw ValidationException::withMessages([
-                    'alert_id' => 'التنبيه لا يرتبط بالتسجيل الدراسي المحدد.',
-                ]);
-            }
-            if (!empty($validated['risk_assessment_id'])
-                && $alert->risk_assessment_id !== null
-                && (int) $alert->risk_assessment_id !== (int) $validated['risk_assessment_id']) {
-                throw ValidationException::withMessages([
-                    'alert_id' => 'التنبيه لا يرتبط بتقييم المخاطر المحدد.',
-                ]);
+            if ($alert->risk_assessment_id !== null) {
+                $alertAssessmentId = (int) $alert->risk_assessment_id;
+                if ($assessment !== null && (int) $assessment->id !== $alertAssessmentId) {
+                    throw ValidationException::withMessages([
+                        'alert_id' => 'التنبيه مرتبط بتقييم مخاطر مختلف.',
+                    ]);
+                }
+                $assessment ??= \App\Models\StudentRiskAssessment::findOrFail($alertAssessmentId);
+                $validated['risk_assessment_id'] = $assessment->id;
             }
         }
 
-        if ($assessment?->enrollment_id !== null && $enrollment !== null
-            && (int) $assessment->enrollment_id !== (int) $enrollment->id) {
+        $linkedEnrollmentIds = array_filter([
+            $enrollment?->id,
+            $assessment?->enrollment_id,
+            $alert?->enrollment_id,
+        ]);
+        if (count(array_unique(array_map('intval', $linkedEnrollmentIds))) > 1) {
             throw ValidationException::withMessages([
-                'risk_assessment_id' => 'تقييم المخاطر لا يرتبط بالتسجيل الدراسي المحدد.',
+                'enrollment_id' => 'التسجيلات المرتبطة بالطالب والتقييم والتنبيه غير متطابقة.',
             ]);
         }
-        if ($alert?->risk_assessment_id !== null && $assessment !== null
-            && (int) $alert->risk_assessment_id !== (int) $assessment->id) {
-            throw ValidationException::withMessages([
-                'alert_id' => 'التنبيه مرتبط بتقييم مخاطر مختلف.',
-            ]);
-        }
-        if ($alert?->enrollment_id !== null && $assessment?->enrollment_id !== null
-            && (int) $alert->enrollment_id !== (int) $assessment->enrollment_id) {
-            throw ValidationException::withMessages([
-                'alert_id' => 'التنبيه وتقييم المخاطر لا يرتبطان بالتسجيل الدراسي نفسه.',
-            ]);
+
+        $linkedEnrollmentId = $linkedEnrollmentIds[0] ?? null;
+        if ($linkedEnrollmentId !== null) {
+            $enrollment ??= \App\Models\Enrollment::findOrFail($linkedEnrollmentId);
+            if ((int) $enrollment->student_id !== (int) $validated['student_id']) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'التسجيل الدراسي المرتبط لا يعود إلى الطالب المحدد.',
+                ]);
+            }
+            $validated['enrollment_id'] = $enrollment->id;
         }
 
         return DB::transaction(function () use ($validated, $actorUserId) {
@@ -157,6 +156,8 @@ class StudentInterventionService
                         'metadata' => ['intervention_id' => $intervention->id],
                         'occurred_at' => now(),
                     ]);
+                    $this->recordAlertAudit($alert, $actorUserId, 'student_alert.intervention_started',
+                        ['status' => $oldStatus], ['status' => 'in_progress', 'intervention_id' => $intervention->id]);
                 }
             }
 
@@ -233,11 +234,32 @@ class StudentInterventionService
                         'metadata' => ['intervention_id' => $intervention->id],
                         'occurred_at' => now(),
                     ]);
+                    $this->recordAlertAudit($alert, $actorUserId, 'student_alert.intervention_cancelled',
+                        ['status' => 'in_progress'], ['status' => 'acknowledged', 'intervention_id' => $intervention->id]);
                 }
             }
 
             return $intervention->refresh();
         });
+    }
+
+    private function recordAlertAudit(
+        StudentAlert $alert,
+        int $actorUserId,
+        string $event,
+        array $oldValues,
+        array $newValues
+    ): void {
+        $student = $alert->student()->firstOrFail();
+        app(AuditLogService::class)->record(
+            $alert,
+            $event,
+            User::query()->findOrFail($actorUserId),
+            $oldValues,
+            $newValues,
+            $student->institution_id === null ? null : (int) $student->institution_id,
+            $student->branch_id === null ? null : (int) $student->branch_id,
+        );
     }
 
     private function recordAudit(
