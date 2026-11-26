@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
+use App\Models\User;
+use App\Notifications\StudentAlertNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -85,6 +87,18 @@ class StudentAlertLifecycleService
                 'تم إسناد متابعة التنبيه إلى مستخدم.',
                 ['previous_assignee_id' => $previousAssignee, 'assigned_to' => $assignee->id]
             );
+
+            $alertId = $alert->getKey();
+            $assigneeId = $assignee->getKey();
+
+            DB::afterCommit(function () use ($alertId, $assigneeId): void {
+                $recipient = User::query()->find($assigneeId);
+                $currentAlert = StudentAlert::query()->find($alertId);
+
+                if ($recipient && $currentAlert) {
+                    $recipient->notify(new StudentAlertNotification($currentAlert, 'school'));
+                }
+            });
 
             return $alert->refresh();
         });
