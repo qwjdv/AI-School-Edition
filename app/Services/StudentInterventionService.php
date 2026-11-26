@@ -33,6 +33,9 @@ class StudentInterventionService
         ])->validate();
 
         $student = Student::query()->findOrFail($validated['student_id']);
+        $enrollment = null;
+        $assessment = null;
+        $alert = null;
 
         if (!empty($validated['assigned_to'])) {
             app(StudentStaffAssignmentService::class)->findAssignableUser(
@@ -81,6 +84,25 @@ class StudentInterventionService
                     'alert_id' => 'التنبيه لا يرتبط بتقييم المخاطر المحدد.',
                 ]);
             }
+        }
+
+        if ($assessment?->enrollment_id !== null && $enrollment !== null
+            && (int) $assessment->enrollment_id !== (int) $enrollment->id) {
+            throw ValidationException::withMessages([
+                'risk_assessment_id' => 'تقييم المخاطر لا يرتبط بالتسجيل الدراسي المحدد.',
+            ]);
+        }
+        if ($alert?->risk_assessment_id !== null && $assessment !== null
+            && (int) $alert->risk_assessment_id !== (int) $assessment->id) {
+            throw ValidationException::withMessages([
+                'alert_id' => 'التنبيه مرتبط بتقييم مخاطر مختلف.',
+            ]);
+        }
+        if ($alert?->enrollment_id !== null && $assessment?->enrollment_id !== null
+            && (int) $alert->enrollment_id !== (int) $assessment->enrollment_id) {
+            throw ValidationException::withMessages([
+                'alert_id' => 'التنبيه وتقييم المخاطر لا يرتبطان بالتسجيل الدراسي نفسه.',
+            ]);
         }
 
         return DB::transaction(function () use ($validated, $actorUserId) {
@@ -143,7 +165,8 @@ class StudentInterventionService
     public function complete(
         StudentIntervention $intervention,
         string $outcome,
-        string $effectiveness
+        string $effectiveness,
+        int $actorUserId
     ): StudentIntervention {
         $validated = Validator::make([
             'outcome' => $outcome,
@@ -153,7 +176,7 @@ class StudentInterventionService
             'effectiveness' => ['required', 'in:ineffective,partially_effective,effective'],
         ])->validate();
 
-        return DB::transaction(function () use ($intervention, $validated) {
+        return DB::transaction(function () use ($intervention, $validated, $actorUserId) {
             $intervention = StudentIntervention::lockForUpdate()->findOrFail($intervention->id);
             if ($intervention->status !== 'in_progress') {
                 throw ValidationException::withMessages([
@@ -161,6 +184,7 @@ class StudentInterventionService
                 ]);
             }
 
+            $oldStatus = $intervention->status;
             $intervention->update([
                 'status' => 'completed',
                 'completed_at' => now(),
@@ -168,7 +192,48 @@ class StudentInterventionService
                 'effectiveness' => $validated['effectiveness'],
             ]);
 
+            $this->recordAudit($intervention, $actorUserId, 'student_intervention.completed',
+                ['status' => $oldStatus], ['status' => 'completed', 'effectiveness' => $validated['effectiveness']]);
+
             return $intervention->refresh();
         });
+    }
+
+    public function cancel(StudentIntervention $intervention, int $actorUserId): StudentIntervention
+    {
+        return DB::transaction(function () use ($intervention, $actorUserId) {
+            $intervention = StudentIntervention::query()->lockForUpdate()->findOrFail($intervention->id);
+            if (!in_array($intervention->status, ['planned', 'in_progress'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'لا يمكن إلغاء تدخل مكتمل أو ملغى مسبقاً.',
+                ]);
+            }
+
+            $oldStatus = $intervention->status;
+            $intervention->update(['status' => 'cancelled']);
+            $this->recordAudit($intervention, $actorUserId, 'student_intervention.cancelled',
+                ['status' => $oldStatus], ['status' => 'cancelled']);
+
+            return $intervention->refresh();
+        });
+    }
+
+    private function recordAudit(
+        StudentIntervention $intervention,
+        int $actorUserId,
+        string $event,
+        array $oldValues,
+        array $newValues
+    ): void {
+        $student = $intervention->student()->firstOrFail();
+        app(AuditLogService::class)->record(
+            $intervention,
+            $event,
+            \App\\Models\\User::query()->findOrFail($actorUserId),
+            $oldValues,
+            $newValues,
+            $student->institution_id === null ? null : (int) $student->institution_id,
+            $student->branch_id === null ? null : (int) $student->branch_id,
+        );
     }
 }
