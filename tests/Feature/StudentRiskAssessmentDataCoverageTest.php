@@ -53,6 +53,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ]);
 
         $sectionId = DB::table('sections')->insertGetId([
+            'institution_id' => $institutionId,
             'branch_id' => $branchId,
             'class_id' => $classId,
             'academic_year_id' => $academicYearId,
