@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentAlert extends Model
 {
@@ -72,5 +73,10 @@ class StudentAlert extends Model
     public function resolver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    public function interventions(): HasMany
+    {
+        return $this->hasMany(StudentIntervention::class, 'alert_id');
     }
 }
