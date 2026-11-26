@@ -64,34 +64,43 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('exams', function (Blueprint $table) {
-            $table->dropForeign('exams_subject_institution_fk');
-            $table->dropForeign('exams_term_year_fk');
-            $table->dropForeign('exams_year_institution_fk');
-            $table->dropForeign('exams_section_year_fk');
+        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->dropForeign($columns);
+                return;
+            }
+
+            $table->dropForeign($name);
+        };
+
+        Schema::table('exams', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'exams_subject_institution_fk', ['subject_id', 'institution_id']);
+            $dropForeign($table, 'exams_term_year_fk', ['term_id', 'academic_year_id']);
+            $dropForeign($table, 'exams_year_institution_fk', ['academic_year_id', 'institution_id']);
+            $dropForeign($table, 'exams_section_year_fk', ['section_id', 'academic_year_id']);
         });
 
-        Schema::table('teaching_assignments', function (Blueprint $table) {
-            $table->dropForeign('teaching_assignments_section_year_fk');
+        Schema::table('teaching_assignments', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'teaching_assignments_section_year_fk', ['section_id', 'academic_year_id']);
         });
 
-        Schema::table('enrollments', function (Blueprint $table) {
-            $table->dropForeign('enrollments_section_year_fk');
+        Schema::table('enrollments', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'enrollments_section_year_fk', ['section_id', 'academic_year_id']);
         });
 
-        Schema::table('subjects', function (Blueprint $table) {
+        Schema::table('subjects', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('subjects_id_institution_unique');
         });
 
-        Schema::table('terms', function (Blueprint $table) {
+        Schema::table('terms', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('terms_id_year_unique');
         });
 
-        Schema::table('academic_years', function (Blueprint $table) {
+        Schema::table('academic_years', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('academic_years_id_institution_unique');
         });
 
-        Schema::table('sections', function (Blueprint $table) {
+        Schema::table('sections', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('sections_id_year_unique');
         });
     }
