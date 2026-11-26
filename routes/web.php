@@ -1,7 +1,18 @@
 <?php
 
+use App\Http\Controllers\StudentAlertController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::middleware('auth')->prefix('student-alerts')->name('student-alerts.')->group(function () {
+    Route::get('/{alert}', [StudentAlertController::class, 'show'])->name('show');
+    Route::post('/{alert}/read', [StudentAlertController::class, 'markRead'])->name('read');
+    Route::post('/{alert}/acknowledge', [StudentAlertController::class, 'acknowledge'])->name('acknowledge');
+    Route::post('/{alert}/assign', [StudentAlertController::class, 'assign'])->name('assign');
+    Route::post('/{alert}/resolve', [StudentAlertController::class, 'resolve'])->name('resolve');
+    Route::post('/{alert}/dismiss', [StudentAlertController::class, 'dismiss'])->name('dismiss');
+    Route::post('/{alert}/reopen', [StudentAlertController::class, 'reopen'])->name('reopen');
 });
