@@ -97,6 +97,37 @@ class AcademicIntegrityService
         return $validated;
     }
 
+    /**
+     * Validate attendance against the student's enrollment and academic year.
+     */
+    public function validateAttendanceRecord(array $data): array
+    {
+        $validated = Validator::make($data, [
+            'enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'attendance_date' => ['required', 'date'],
+            'status' => ['required', 'in:present,absent,late,excused'],
+        ])->validate();
+
+        $enrollment = Enrollment::with('academicYear')->findOrFail($validated['enrollment_id']);
+        $date = date('Y-m-d', strtotime($validated['attendance_date']));
+        $errors = [];
+
+        if ($enrollment->enrollment_date && $date < $enrollment->enrollment_date->format('Y-m-d')) {
+            $errors['attendance_date'] = 'لا يمكن تسجيل الحضور بتاريخ يسبق تاريخ تسجيل الطالب.';
+        }
+
+        $year = $enrollment->academicYear;
+        if ($year && ($date < $year->start_date->format('Y-m-d') || $date > $year->end_date->format('Y-m-d'))) {
+            $errors['attendance_date'] = 'تاريخ الحضور يجب أن يقع داخل حدود السنة الدراسية للتسجيل.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $validated;
+    }
+
     public function validateAcademicYear(array $data): array
     {
         $validated = Validator::make($data, [
