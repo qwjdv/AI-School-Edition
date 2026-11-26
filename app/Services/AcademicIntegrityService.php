@@ -162,20 +162,24 @@ class AcademicIntegrityService
                 ->where('is_active', true)
                 ->where('day_of_week', $validated['day_of_week'])
                 ->where('starts_at', '<', $validated['ends_at'])
-                ->where('ends_at', '>', $validated['starts_at'])
-                ->where(function ($q) use ($validated) {
-                    if (!empty($validated['effective_until'])) {
-                        $q->whereNull('effective_from')->orWhere('effective_from', '<=', $validated['effective_until']);
-                    }
-                })
-                ->where(function ($q) use ($validated) {
-                    if (!empty($validated['effective_from'])) {
-                        $q->whereNull('effective_until')->orWhere('effective_until', '>=', $validated['effective_from']);
-                    }
+                ->where('ends_at', '>', $validated['starts_at']);
+
+            if (!empty($validated['effective_until'])) {
+                $query->where(function ($q) use ($validated) {
+                    $q->whereNull('effective_from')
+                        ->orWhere('effective_from', '<=', $validated['effective_until']);
                 });
+            }
+
+            if (!empty($validated['effective_from'])) {
+                $query->where(function ($q) use ($validated) {
+                    $q->whereNull('effective_until')
+                        ->orWhere('effective_until', '>=', $validated['effective_from']);
+                });
+            }
 
             if ($entry) {
-                $query->whereKeyNot($entry->getKey());
+                $query->where('id', '!=', $entry->getKey());
             }
 
             $conflicts = (clone $query)->with('teachingAssignment')->get();
