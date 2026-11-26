@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\Enrollment;
-use App\\Models\\StudentRiskAssessment;
-use Carbon\\Carbon;
-use Carbon\\CarbonInterface;
-use Illuminate\\Support\\Collection;
+use App\Models\Enrollment;
+use App\Models\StudentRiskAssessment;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class StudentRiskAssessmentService
