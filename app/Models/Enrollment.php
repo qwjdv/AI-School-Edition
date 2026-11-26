@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Models;
+namespace App\\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\\Database\\Eloquent\\Model;
+use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
+use Illuminate\\Database\\Eloquent\\Relations\\HasMany;
 
 class Enrollment extends Model
 {
@@ -24,39 +24,43 @@ class Enrollment extends Model
         ];
     }
 
-    // الطالب
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
     }
 
-    // الشعبة الدراسية
     public function section(): BelongsTo
     {
         return $this->belongsTo(Section::class);
     }
 
-    // السنة الدراسية
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
     }
 
-    // سجل نقل الطالب
     public function transfers(): HasMany
     {
         return $this->hasMany(EnrollmentTransfer::class);
     }
 
-    // سجلات الحضور
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class);
     }
 
-    // درجات الطالب
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class);
+    }
+
+    public function riskAssessments(): HasMany
+    {
+        return $this->hasMany(StudentRiskAssessment::class);
+    }
+
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(StudentAlert::class);
     }
 }
