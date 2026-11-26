@@ -84,7 +84,10 @@ class AuditLogService
                 self::SENSITIVE_KEYS
             );
 
-            if (in_array($normalizedKey, $sensitiveKeys, true)) {
+            $segments = preg_split('/[^a-z0-9]+/i', strtolower((string) $key));
+
+            if (in_array($normalizedKey, $sensitiveKeys, true)
+                || array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []) {
                 continue;
             }
 
