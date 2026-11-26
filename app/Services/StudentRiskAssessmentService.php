@@ -134,6 +134,15 @@ class StudentRiskAssessmentService
             $confidence = 0;
         }
 
+        // Keep persisted values within the documented 0–100 scale.
+        if ($score < 0 || $score > 100) {
+            throw new InvalidArgumentException('درجة المخاطر يجب أن تكون بين 0 و100.');
+        }
+
+        if ($confidence !== null && ($confidence < 0 || $confidence > 100)) {
+            throw new InvalidArgumentException('مؤشر اكتمال البيانات يجب أن يكون بين 0 و100.');
+        }
+
         $recommendations = $this->recommendations($absenceRate, $lateRate, $averageGrade, $trend);
         $explanation = $this->buildExplanation($score, $riskLevel, $absenceRate, $lateRate, $averageGrade, $trend, $evidenceCount);
 
