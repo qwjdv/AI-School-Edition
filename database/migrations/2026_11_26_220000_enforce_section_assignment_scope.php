@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -125,7 +126,7 @@ return new class extends Migration
                     if ((int) $remaining->aggregate > 0) {
                         try {
                             DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
-                        } catch (\\Illuminate\\Database\\QueryException $exception) {
+                        } catch (QueryException $exception) {
                             // MariaDB may remove a redundant FK index automatically.
                             if (!str_contains($exception->getMessage(), '1091')) {
                                 throw $exception;
@@ -160,7 +161,7 @@ return new class extends Migration
                     if ((int) $remaining->aggregate > 0) {
                         try {
                             DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
-                        } catch (\\Illuminate\\Database\\QueryException $exception) {
+                        } catch (QueryException $exception) {
                             // MariaDB may remove a redundant FK index automatically.
                             if (!str_contains($exception->getMessage(), '1091')) {
                                 throw $exception;
