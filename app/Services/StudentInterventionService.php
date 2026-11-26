@@ -83,11 +83,11 @@ class StudentInterventionService
             }
         }
 
-        $linkedEnrollmentIds = array_filter([
+        $linkedEnrollmentIds = array_values(array_filter([
             $enrollment?->id,
             $assessment?->enrollment_id,
             $alert?->enrollment_id,
-        ]);
+        ]));
         if (count(array_unique(array_map('intval', $linkedEnrollmentIds))) > 1) {
             throw ValidationException::withMessages([
                 'enrollment_id' => 'التسجيلات المرتبطة بالطالب والتقييم والتنبيه غير متطابقة.',
