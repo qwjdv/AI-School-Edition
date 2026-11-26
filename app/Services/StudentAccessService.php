@@ -9,10 +9,6 @@ use App\Models\User;
 
 class StudentAccessService
 {
-    /**
-     * Check permission and tenant scope before exposing a student's data.
-     * Controllers and policies should call this service for every student resource.
-     */
     public function canAccess(User $user, Student $student, string $permissionSlug): bool
     {
         $student->loadMissing('branch');
@@ -22,22 +18,33 @@ class StudentAccessService
 
         if ($institutionId <= 0 || $branchId <= 0
             || !$student->branch
-            || (int) $student->branch->institution_id !== $institutionId) {
+            || (int) $student->branch->institution_id !== $institutionId
+            || !$user->hasPermission($permissionSlug, $institutionId, $branchId)) {
             return false;
         }
 
-        if (!$user->hasPermission($permissionSlug, $institutionId, $branchId)) {
-            return false;
-        }
-
-        $activeRoleSlugs = $user->roles()
+        // Only roles assigned in this student's actual scope may affect access.
+        $roles = $user->roles()
             ->where('roles.is_active', true)
+            ->where(function ($query) use ($institutionId, $branchId) {
+                $query->where(fn ($scope) => $scope->where('roles.scope', 'platform')
+                    ->whereNull('user_roles.institution_id')
+                    ->whereNull('user_roles.branch_id'))
+                    ->orWhere(fn ($scope) => $scope->where('roles.scope', 'institution')
+                        ->where('user_roles.institution_id', $institutionId)
+                        ->whereNull('user_roles.branch_id'))
+                    ->orWhere(fn ($scope) => $scope->where('roles.scope', 'branch')
+                        ->where('user_roles.institution_id', $institutionId)
+                        ->where('user_roles.branch_id', $branchId));
+            })
             ->pluck('roles.slug')
             ->all();
 
-        // A parent role grants access only through an explicit guardian link.
-        // Additional roles are evaluated independently within their own scope.
-        if (in_array('parent', $activeRoleSlugs, true)
+        if (in_array('platform_admin', $roles, true)) {
+            return true;
+        }
+
+        if (in_array('parent', $roles, true)
             && $student->guardians()
                 ->where('guardians.user_id', $user->id)
                 ->where('guardians.institution_id', $institutionId)
@@ -45,14 +52,13 @@ class StudentAccessService
             return true;
         }
 
-        $hasNonParentRole = count(array_diff($activeRoleSlugs, ['parent'])) > 0;
+        $rolesBeyondParent = array_diff($roles, ['parent']);
 
-        if (in_array('parent', $activeRoleSlugs, true) && !$hasNonParentRole) {
+        if ($roles !== [] && $rolesBeyondParent === []) {
             return false;
         }
 
-        // A teacher role is limited to active teaching assignments.
-        if (in_array('teacher', $activeRoleSlugs, true)) {
+        if (in_array('teacher', $roles, true)) {
             $staffIds = Staff::query()
                 ->where('user_id', $user->id)
                 ->where('institution_id', $institutionId)
@@ -61,27 +67,23 @@ class StudentAccessService
                 ->pluck('id');
 
             if ($staffIds->isNotEmpty()) {
-                $studentEnrollments = $student->enrollments()
+                $assigned = $student->enrollments()
                     ->where('status', 'active')
-                    ->get(['section_id', 'academic_year_id']);
+                    ->whereExists(function ($query) use ($staffIds) {
+                        $query->selectRaw('1')
+                            ->from('teaching_assignments')
+                            ->whereColumn('teaching_assignments.section_id', 'enrollments.section_id')
+                            ->whereColumn('teaching_assignments.academic_year_id', 'enrollments.academic_year_id')
+                            ->whereIn('teaching_assignments.teacher_id', $staffIds);
+                    })
+                    ->exists();
 
-                foreach ($studentEnrollments as $enrollment) {
-                    $assigned = TeachingAssignment::query()
-                        ->whereIn('teacher_id', $staffIds)
-                        ->where('section_id', $enrollment->section_id)
-                        ->where('academic_year_id', $enrollment->academic_year_id)
-                        ->exists();
-
-                    if ($assigned) {
-                        return true;
-                    }
+                if ($assigned) {
+                    return true;
                 }
             }
 
-            // A teacher-only account cannot browse students outside its classes.
-            $rolesBeyondParentAndTeacher = array_diff($activeRoleSlugs, ['parent', 'teacher']);
-
-            if (count($rolesBeyondParentAndTeacher) === 0) {
+            if (array_diff($roles, ['parent', 'teacher']) === []) {
                 return false;
             }
         }
