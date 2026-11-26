@@ -271,7 +271,7 @@ class StudentAlertAutomationService
                 'message' => 'لا توجد سجلات حضور أو درجات كافية لإجراء تقييم موثوق. يرجى استكمال البيانات قبل تصنيف مستوى المخاطر.',
                 'context' => [
                     'issue' => 'insufficient_evidence',
-                    'risk_score' => 0,
+                    'risk_score' => $assessment->risk_score,
                     'model_version' => $assessment->model_version,
                     'period_start' => $assessment->period_start?->toDateString(),
                     'period_end' => $assessment->period_end?->toDateString(),
