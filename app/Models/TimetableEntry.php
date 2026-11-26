@@ -2,11 +2,18 @@
 
 namespace App\Models;
 
+use App\Services\TimetableIntegrityService;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TimetableEntry extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(fn (self $entry) => app(TimetableIntegrityService::class)->validate($entry));
+    }
+
     protected $fillable = [
         'teaching_assignment_id',
         'section_id',
