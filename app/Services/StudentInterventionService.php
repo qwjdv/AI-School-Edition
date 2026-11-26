@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
+use App\Models\Student;
 use App\Models\StudentIntervention;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -25,11 +26,21 @@ class StudentInterventionService
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
             'intervention_type' => ['required', 'in:parent_contact,academic_support,attendance_follow_up,counseling,teacher_meeting,other'],
             'title' => ['required', 'string', 'max:180'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'planned_at' => ['nullable', 'date'],
             'due_at' => ['nullable', 'date', 'after_or_equal:planned_at'],
             'next_review_at' => ['nullable', 'date'],
         ])->validate();
+
+        $student = Student::query()->findOrFail($validated['student_id']);
+
+        if (!empty($validated['assigned_to'])) {
+            app(StudentStaffAssignmentService::class)->findAssignableUser(
+                $student,
+                (int) $validated['assigned_to'],
+                'risk.view'
+            );
+        }
 
         if (!empty($validated['enrollment_id'])) {
             $enrollment = \App\Models\Enrollment::findOrFail($validated['enrollment_id']);
@@ -138,7 +149,7 @@ class StudentInterventionService
             'outcome' => $outcome,
             'effectiveness' => $effectiveness,
         ], [
-            'outcome' => ['required', 'string'],
+            'outcome' => ['required', 'string', 'max:5000'],
             'effectiveness' => ['required', 'in:ineffective,partially_effective,effective'],
         ])->validate();
 
