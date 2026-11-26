@@ -77,6 +77,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
 
         $enrollmentId = DB::table('enrollments')->insertGetId([
             'student_id' => $studentId,
+            'branch_id' => $branchId,
             'section_id' => $sectionId,
             'academic_year_id' => $academicYearId,
             'enrollment_date' => '2026-09-01',
