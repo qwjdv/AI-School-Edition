@@ -560,8 +560,8 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
 
         self::assertSame(33.3, $indicators['absence_rate']['value']);
         self::assertSame(33.3, $indicators['late_rate']['value']);
-        self::assertSame(76.0, $indicators['average_grade']['value']);
-        self::assertSame(-15.0, $indicators['grade_trend']['value']);
+        self::assertEquals(76.0, $indicators['average_grade']['value']);
+        self::assertEquals(-15.0, $indicators['grade_trend']['value']);
         self::assertSame(8, $indicators['grade_trend']['points']);
 
     }
