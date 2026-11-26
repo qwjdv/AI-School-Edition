@@ -113,26 +113,6 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
-        DB::table('attendance_records')->insert([
-            'enrollment_id' => $enrollmentId,
-            'attendance_date' => '2026-10-01',
-            'status' => 'present',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        try {
-            DB::table('attendance_records')->insert([
-                'enrollment_id' => $enrollmentId,
-                'attendance_date' => '2026-10-01',
-                'status' => 'absent',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-            self::fail('يجب منع تكرار الحضور للطالب في اليوم نفسه.');
-        } catch (QueryException) {
-            self::assertTrue(true);
-        }
 
         DB::table('student_behavior_records')->insert([
             'student_id' => $studentId,
@@ -157,6 +137,27 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'enrollment_id' => $enrollmentId,
             'category' => 'missing_assessment',
         ]);
+
+        DB::table('attendance_records')->insert([
+            'enrollment_id' => $enrollmentId,
+            'attendance_date' => '2026-10-01',
+            'status' => 'present',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        try {
+            DB::table('attendance_records')->insert([
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2026-10-01',
+                'status' => 'absent',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            self::fail('يجب منع تكرار الحضور للطالب في اليوم نفسه.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
 
         $otherBranchId = DB::table('branches')->insertGetId([
             'institution_id' => $institutionId,
