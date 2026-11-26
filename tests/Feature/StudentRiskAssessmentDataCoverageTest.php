@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Exam;
+use App\Models\Grade;
 use App\Services\StudentRiskAssessmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class StudentRiskAssessmentDataCoverageTest extends TestCase
