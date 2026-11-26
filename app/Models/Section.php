@@ -25,6 +25,15 @@ class Section extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $section): void {
+            $section->institution_id = Branch::query()
+                ->whereKey($section->branch_id)
+                ->value('institution_id');
+        });
+    }
+
     // الفرع
     public function branch(): BelongsTo
     {
