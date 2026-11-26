@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\AuditLog;
-use App\\Models\\Branch;
-use App\\Models\\User;
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Support\\Facades\\Request;
+use App\Models\AuditLog;
+use App\Models\Branch;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Request;
 use InvalidArgumentException;
 
 class AuditLogService
