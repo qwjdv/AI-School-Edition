@@ -36,27 +36,33 @@ return new class extends Migration
 
     public function down(): void
     {
-        $dropForeign = function (Blueprint $table, string $tableName, string $name, array $columns): void {
-            if (Schema::getConnection()->getDriverName() === 'sqlite') {
-                $table->dropForeign($columns);
-                return;
-            }
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            Schema::table('enrollments', function (Blueprint $table) {
+                $table->dropForeign(['section_id', 'branch_id']);
+                $table->dropForeign(['branch_id', 'student_id']);
+                $table->dropColumn('branch_id');
+            });
 
-            $table->dropForeign($name);
+            return;
+        }
 
+        Schema::table('enrollments', function (Blueprint $table) {
+            $table->dropForeign('enrollments_section_branch_fk');
+            $table->dropForeign('enrollments_branch_student_fk');
+        });
+
+        foreach (['enrollments_section_branch_fk', 'enrollments_branch_student_fk'] as $indexName) {
             $index = DB::selectOne(
                 'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
-                [$tableName, $name]
+                ['enrollments', $indexName]
             );
 
             if ((int) $index->aggregate > 0) {
-                DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                DB::statement("ALTER TABLE `enrollments` DROP INDEX `{$indexName}`");
             }
-        };
+        }
 
-        Schema::table('enrollments', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'enrollments', 'enrollments_section_branch_fk', ['section_id', 'branch_id']);
-            $dropForeign($table, 'enrollments', 'enrollments_branch_student_fk', ['branch_id', 'student_id']);
+        Schema::table('enrollments', function (Blueprint $table) {
             $table->dropColumn('branch_id');
         });
     }
