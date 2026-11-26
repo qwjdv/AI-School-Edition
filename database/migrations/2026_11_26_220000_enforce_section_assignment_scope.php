@@ -90,28 +90,38 @@ return new class extends Migration
 
     public function down(): void
     {
-        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+        $dropForeign = function (Blueprint $table, string $tableName, string $name, array $columns): void {
             if (Schema::getConnection()->getDriverName() === 'sqlite') {
                 $table->dropForeign($columns);
                 return;
             }
 
             $table->dropForeign($name);
+
+            // MariaDB may retain a supporting index after the FK is removed.
+            $index = DB::selectOne(
+                'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                [$tableName, $name]
+            );
+
+            if ((int) $index->aggregate > 0) {
+                DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+            }
         };
 
         Schema::table('teaching_assignments', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'assignments_section_branch_fk', ['section_id', 'branch_id']);
-            $dropForeign($table, 'assignments_institution_year_fk', ['institution_id', 'academic_year_id']);
-            $dropForeign($table, 'assignments_institution_subject_fk', ['subject_id', 'institution_id']);
-            $dropForeign($table, 'assignments_branch_teacher_fk', ['branch_id', 'teacher_id']);
-            $dropForeign($table, 'assignments_institution_branch_fk', ['institution_id', 'branch_id']);
+            $dropForeign($table, 'teaching_assignments', 'assignments_section_branch_fk', ['section_id', 'branch_id']);
+            $dropForeign($table, 'teaching_assignments', 'assignments_institution_year_fk', ['institution_id', 'academic_year_id']);
+            $dropForeign($table, 'teaching_assignments', 'assignments_institution_subject_fk', ['subject_id', 'institution_id']);
+            $dropForeign($table, 'teaching_assignments', 'assignments_branch_teacher_fk', ['branch_id', 'teacher_id']);
+            $dropForeign($table, 'teaching_assignments', 'assignments_institution_branch_fk', ['institution_id', 'branch_id']);
             $table->dropColumn(['institution_id', 'branch_id']);
         });
 
         Schema::table('sections', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'sections_institution_year_fk', ['institution_id', 'academic_year_id']);
-            $dropForeign($table, 'sections_institution_class_fk', ['institution_id', 'class_id']);
-            $dropForeign($table, 'sections_institution_branch_fk', ['institution_id', 'branch_id']);
+            $dropForeign($table, 'sections', 'sections_institution_year_fk', ['institution_id', 'academic_year_id']);
+            $dropForeign($table, 'sections', 'sections_institution_class_fk', ['institution_id', 'class_id']);
+            $dropForeign($table, 'sections', 'sections_institution_branch_fk', ['institution_id', 'branch_id']);
             $table->dropColumn('institution_id');
             $table->dropUnique('sections_id_branch_unique');
         });
