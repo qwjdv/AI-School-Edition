@@ -18,6 +18,15 @@ class Enrollment extends Model
         return ['enrollment_date' => 'date'];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $enrollment): void {
+            $enrollment->branch_id = Student::query()
+                ->whereKey($enrollment->student_id)
+                ->value('branch_id');
+        });
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
