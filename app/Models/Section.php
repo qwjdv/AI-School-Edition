@@ -60,4 +60,9 @@ class Section extends Model
     {
         return $this->hasMany(Exam::class, 'section_id');
     }
+
+    public function timetableEntries(): HasMany
+    {
+        return $this->hasMany(TimetableEntry::class);
+    }
 }
