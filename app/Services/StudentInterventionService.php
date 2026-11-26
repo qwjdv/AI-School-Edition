@@ -65,8 +65,32 @@ class StudentInterventionService
                 'effectiveness' => 'unknown',
             ]));
 
-            if (!empty($validated['alert_id'])) {
-                $alert = StudentAlert::lockForUpdate()->findOrFail($validated['alert_id']);
+            return $intervention;
+        });
+    }
+
+    /**
+     * Start a planned intervention and update its linked alert lifecycle.
+     */
+    public function start(StudentIntervention $intervention, int $actorUserId): StudentIntervention
+    {
+        return DB::transaction(function () use ($intervention, $actorUserId) {
+            $intervention = StudentIntervention::lockForUpdate()->findOrFail($intervention->id);
+            if (!in_array($intervention->status, ['planned', 'in_progress'], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'لا يمكن بدء تدخل مكتمل أو ملغى.',
+                ]);
+            }
+
+            if ($intervention->status === 'planned') {
+                $intervention->update([
+                    'status' => 'in_progress',
+                    'started_at' => now(),
+                ]);
+            }
+
+            if ($intervention->alert_id) {
+                $alert = StudentAlert::lockForUpdate()->findOrFail($intervention->alert_id);
                 if (in_array($alert->status, ['new', 'acknowledged'], true)) {
                     $oldStatus = $alert->status;
                     $alert->update(['status' => 'in_progress']);
@@ -77,14 +101,14 @@ class StudentInterventionService
                         'event_type' => 'status_changed',
                         'from_status' => $oldStatus,
                         'to_status' => 'in_progress',
-                        'note' => 'بدأت متابعة الحالة من خلال خطة تدخل طلابي.',
+                        'note' => 'بدأ تنفيذ خطة التدخل الطلابي.',
                         'metadata' => ['intervention_id' => $intervention->id],
                         'occurred_at' => now(),
                     ]);
                 }
             }
 
-            return $intervention;
+            return $intervention->refresh();
         });
     }
 
