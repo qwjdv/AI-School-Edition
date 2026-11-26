@@ -15,7 +15,6 @@ class StudentAlertAutomationService
     /**
      * Create one traceable inbox alert for a meaningful risk assessment.
      * Reassessments update an existing open alert instead of spamming duplicates.
-     * Linked guardians receive an in-app notice when the alert is first created.
      */
     public function createFromAssessment(StudentRiskAssessment $assessment): ?StudentAlert
     {
@@ -27,8 +26,7 @@ class StudentAlertAutomationService
             return null;
         }
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($assessment) {
-            // Serialize assessments for this enrollment before checking for an open alert.
+        return DB::transaction(function () use ($assessment) {
             Enrollment::query()
                 ->whereKey($assessment->enrollment_id)
                 ->lockForUpdate()
@@ -63,6 +61,7 @@ class StudentAlertAutomationService
                 ->first();
 
             if ($alert) {
+                $previousSeverity = $alert->severity;
                 $alert->update([
                     'risk_assessment_id' => $assessment->getKey(),
                     'severity' => $severity,
@@ -88,6 +87,10 @@ class StudentAlertAutomationService
                     ],
                     'occurred_at' => $assessment->assessed_at ?? now(),
                 ]);
+
+                if ($this->isSeverityEscalation($previousSeverity, $severity)) {
+                    $this->notifyGuardiansAfterCommit($alert);
+                }
 
                 return $alert->refresh();
             }
@@ -160,6 +163,12 @@ class StudentAlertAutomationService
         });
     }
 
+    private function isSeverityEscalation(string $previous, string $current): bool
+    {
+        $rank = ['info' => 0, 'warning' => 1, 'urgent' => 2, 'critical' => 3];
+
+        return ($rank[$current] ?? 0) > ($rank[$previous] ?? 0);
+    }
 
     /**
      * Missing evidence is a data-quality issue, never a low-risk result.
@@ -236,6 +245,8 @@ class StudentAlertAutomationService
                 ],
                 'occurred_at' => $assessment->assessed_at ?? now(),
             ]);
+
+            $this->notifyGuardiansAfterCommit($alert);
 
             return $alert;
         });
