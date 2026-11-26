@@ -35,7 +35,8 @@ class Student extends Model
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(Guardian::class, 'guardian_student', 'student_id', 'guardian_id')
-            ->withPivot(['relationship', 'is_primary', 'can_receive_notifications'])
+            ->using(GuardianStudent::class)
+            ->withPivot(['institution_id', 'relationship', 'is_primary', 'can_receive_notifications'])
             ->withTimestamps();
     }
 
