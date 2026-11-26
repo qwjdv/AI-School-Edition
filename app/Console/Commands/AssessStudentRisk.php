@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Models\\Enrollment;
-use App\\Services\\StudentRiskAssessmentService;
-use Illuminate\\Console\\Command;
+use App\Models\Enrollment;
+use App\Services\StudentRiskAssessmentService;
+use Illuminate\Console\Command;
 
 class AssessStudentRisk extends Command
 {
