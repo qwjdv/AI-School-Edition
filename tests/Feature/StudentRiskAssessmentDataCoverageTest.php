@@ -168,6 +168,23 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        $recoveredAssessment = app(StudentRiskAssessmentService::class)->assess(
+            app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
+            $now
+        );
+
+        self::assertNotSame('insufficient_data', $recoveredAssessment->risk_level);
+        self::assertDatabaseHas('student_alerts', [
+            'id' => $alertId,
+            'status' => 'resolved',
+        ]);
+        self::assertDatabaseHas('student_alert_events', [
+            'alert_id' => $alertId,
+            'event_type' => 'status_changed',
+            'from_status' => 'new',
+            'to_status' => 'resolved',
+        ]);
+
         try {
             DB::table('attendance_records')->insert([
                 'enrollment_id' => $enrollmentId,
