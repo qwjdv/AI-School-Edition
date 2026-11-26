@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -41,30 +40,22 @@ class User extends Authenticatable
     ): bool {
         return $this->roles()
             ->where('roles.is_active', true)
-            ->whereHas('permissions', function ($query) use ($permissionSlug) {
-                $query->where('permissions.slug', $permissionSlug);
-            })
+            ->whereHas('permissions', fn ($query) => $query->where('permissions.slug', $permissionSlug))
             ->where(function ($query) use ($institutionId, $branchId) {
-                $query->where(function ($scope) {
-                    $scope->where('roles.scope', 'platform')
-                        ->whereNull('user_roles.institution_id')
-                        ->whereNull('user_roles.branch_id');
-                });
+                $query->where(fn ($scope) => $scope->where('roles.scope', 'platform')
+                    ->whereNull('user_roles.institution_id')
+                    ->whereNull('user_roles.branch_id'));
 
                 if ($institutionId !== null) {
-                    $query->orWhere(function ($scope) use ($institutionId) {
-                        $scope->where('roles.scope', 'institution')
-                            ->where('user_roles.institution_id', $institutionId)
-                            ->whereNull('user_roles.branch_id');
-                    });
+                    $query->orWhere(fn ($scope) => $scope->where('roles.scope', 'institution')
+                        ->where('user_roles.institution_id', $institutionId)
+                        ->whereNull('user_roles.branch_id'));
                 }
 
                 if ($institutionId !== null && $branchId !== null) {
-                    $query->orWhere(function ($scope) use ($institutionId, $branchId) {
-                        $scope->where('roles.scope', 'branch')
-                            ->where('user_roles.institution_id', $institutionId)
-                            ->where('user_roles.branch_id', $branchId);
-                    });
+                    $query->orWhere(fn ($scope) => $scope->where('roles.scope', 'branch')
+                        ->where('user_roles.institution_id', $institutionId)
+                        ->where('user_roles.branch_id', $branchId));
                 }
             })
             ->exists();
@@ -113,5 +104,10 @@ class User extends Authenticatable
     public function studentAlertEvents(): HasMany
     {
         return $this->hasMany(StudentAlertEvent::class, 'actor_user_id');
+    }
+
+    public function recordedStudentBehavior(): HasMany
+    {
+        return $this->hasMany(StudentBehaviorRecord::class, 'recorded_by');
     }
 }
