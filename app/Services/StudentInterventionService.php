@@ -56,6 +56,20 @@ class StudentInterventionService
                     'alert_id' => 'التنبيه لا يعود إلى الطالب المحدد.',
                 ]);
             }
+            if (!empty($validated['enrollment_id'])
+                && $alert->enrollment_id !== null
+                && (int) $alert->enrollment_id !== (int) $validated['enrollment_id']) {
+                throw ValidationException::withMessages([
+                    'alert_id' => 'التنبيه لا يرتبط بالتسجيل الدراسي المحدد.',
+                ]);
+            }
+            if (!empty($validated['risk_assessment_id'])
+                && $alert->risk_assessment_id !== null
+                && (int) $alert->risk_assessment_id !== (int) $validated['risk_assessment_id']) {
+                throw ValidationException::withMessages([
+                    'alert_id' => 'التنبيه لا يرتبط بتقييم المخاطر المحدد.',
+                ]);
+            }
         }
 
         return DB::transaction(function () use ($validated, $actorUserId) {
