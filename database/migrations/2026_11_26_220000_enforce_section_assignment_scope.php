@@ -96,7 +96,7 @@ return new class extends Migration
                 return;
             }
 
-            $table->dropForeign($name);
+            DB::statement("ALTER TABLE `{$tableName}` DROP FOREIGN KEY `{$name}`");
 
             // MariaDB may retain a supporting index after the FK is removed.
             $index = DB::selectOne(
