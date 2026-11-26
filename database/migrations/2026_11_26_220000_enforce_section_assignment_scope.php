@@ -111,12 +111,12 @@ return new class extends Migration
                 );
 
                 // A composite index can also support an older FK on its leading column.
-                $shared = $firstColumn && DB::selectOne(
+                $shared = $firstColumn ? DB::select(
                     'SELECT COUNT(*) AS aggregate FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND table_name = ? AND constraint_name <> ? AND column_name = ? AND referenced_table_name IS NOT NULL',
                     [$tableName, $name, $firstColumn->column_name]
-                );
+                ) : [];
 
-                if (!$shared || (int) $shared->aggregate === 0) {
+                if (!$shared || (int) ($shared[0]->aggregate ?? 0) === 0) {
                     DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
                 }
             }
