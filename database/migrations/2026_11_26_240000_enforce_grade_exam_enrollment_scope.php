@@ -59,8 +59,14 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('grades', function (Blueprint $table) {
-            $table->dropForeign('grades_enrollment_section_year_fk');
-            $table->dropForeign('grades_exam_section_year_fk');
+            if (DB::connection()->getDriverName() === 'sqlite') {
+                $table->dropForeign(['enrollment_id', 'section_id', 'academic_year_id']);
+                $table->dropForeign(['exam_id', 'section_id', 'academic_year_id']);
+            } else {
+                $table->dropForeign('grades_enrollment_section_year_fk');
+                $table->dropForeign('grades_exam_section_year_fk');
+            }
+
             $table->dropColumn(['section_id', 'academic_year_id']);
         });
 
