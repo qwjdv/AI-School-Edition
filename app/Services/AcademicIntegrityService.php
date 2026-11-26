@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Exam;
-use App\Models\Grade;
 use App\Models\Section;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
@@ -43,7 +42,8 @@ class AcademicIntegrityService
             $errors['academic_year_id'] = 'السنة الدراسية للاختبار لا تطابق سنة الشعبة.';
         }
         if ((int) $section->branch?->institution_id !== (int) $validated['institution_id']
-            || (int) $section->schoolClass?->institution_id !== (int) $validated['institution_id']\n            || (int) $year->institution_id !== (int) $validated['institution_id']
+            || (int) $section->schoolClass?->institution_id !== (int) $validated['institution_id']
+            || (int) $year->institution_id !== (int) $validated['institution_id']
             || (int) $subject->institution_id !== (int) $validated['institution_id']) {
             $errors['institution_id'] = 'الشعبة والسنة والمادة يجب أن تتبع المؤسسة نفسها.';
         }
