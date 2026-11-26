@@ -48,18 +48,27 @@ return new class extends Migration
 
     public function down(): void
     {
-        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+        $dropForeign = function (Blueprint $table, string $tableName, string $name, array $columns): void {
             if (Schema::getConnection()->getDriverName() === 'sqlite') {
                 $table->dropForeign($columns);
                 return;
             }
 
             $table->dropForeign($name);
+
+            $index = DB::selectOne(
+                'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                [$tableName, $name]
+            );
+
+            if ((int) $index->aggregate > 0) {
+                DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+            }
         };
 
         Schema::table('guardian_student', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'guardian_student_institution_guardian_fk', ['institution_id', 'guardian_id']);
-            $dropForeign($table, 'guardian_student_institution_student_fk', ['institution_id', 'student_id']);
+            $dropForeign($table, 'guardian_student', 'guardian_student_institution_guardian_fk', ['institution_id', 'guardian_id']);
+            $dropForeign($table, 'guardian_student', 'guardian_student_institution_student_fk', ['institution_id', 'student_id']);
             $table->dropColumn('institution_id');
         });
 
