@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Staff;
+use App\Models\TeachingAssignment;
 use App\Models\Student;
 use App\Models\User;
 
@@ -65,7 +66,7 @@ class StudentAccessService
                     ->get(['section_id', 'academic_year_id']);
 
                 foreach ($studentEnrollments as $enrollment) {
-                    $assigned = \\App\\Models\\TeachingAssignment::query()
+                    $assigned = TeachingAssignment::query()
                         ->whereIn('teacher_id', $staffIds)
                         ->where('section_id', $enrollment->section_id)
                         ->where('academic_year_id', $enrollment->academic_year_id)
