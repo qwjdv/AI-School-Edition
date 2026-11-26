@@ -6,6 +6,9 @@ use App\Models\Enrollment;
 use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
 use App\Models\StudentRiskAssessment;
+use App\Notifications\StudentAlertNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 class StudentAlertAutomationService
 {
@@ -114,7 +117,43 @@ class StudentAlertAutomationService
                 'occurred_at' => $assessment->assessed_at ?? now(),
             ]);
 
+            $this->notifyGuardiansAfterCommit($alert);
+
             return $alert;
+        });
+    }
+
+
+    /**
+     * Notify only guardians explicitly permitted to receive student notifications.
+     * Delivery is deferred until the surrounding database transaction commits.
+     */
+    private function notifyGuardiansAfterCommit(StudentAlert $alert): void
+    {
+        $alertId = $alert->getKey();
+
+        DB::afterCommit(function () use ($alertId): void {
+            $currentAlert = StudentAlert::query()
+                ->with('student.guardians.user')
+                ->find($alertId);
+
+            if (!$currentAlert) {
+                return;
+            }
+
+            $recipients = $currentAlert->student->guardians
+                ->filter(fn ($guardian) => (bool) $guardian->pivot->can_receive_notifications)
+                ->pluck('user')
+                ->filter()
+                ->unique('id')
+                ->values();
+
+            if ($recipients->isNotEmpty()) {
+                Notification::send(
+                    $recipients,
+                    new StudentAlertNotification($currentAlert, 'guardian')
+                );
+            }
         });
     }
 
