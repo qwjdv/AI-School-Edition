@@ -1,0 +1,111 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\StudentRiskAssessmentService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class StudentRiskAssessmentDataCoverageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_behavior_only_evidence_does_not_classify_a_student_as_low_risk(): void
+    {
+        $now = now();
+
+        $institutionId = DB::table('institutions')->insertGetId([
+            'name' => 'Test School',
+            'code' => 'TEST-'.uniqid(),
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $branchId = DB::table('branches')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Main Branch',
+            'code' => 'MAIN',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $academicYearId = DB::table('academic_years')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => '2026-2027',
+            'start_date' => '2026-09-01',
+            'end_date' => '2027-06-30',
+            'is_current' => false,
+            'status' => 'planned',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $classId = DB::table('classes')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Grade One',
+            'code' => 'G1',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $sectionId = DB::table('sections')->insertGetId([
+            'branch_id' => $branchId,
+            'class_id' => $classId,
+            'academic_year_id' => $academicYearId,
+            'name' => 'A',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $studentId = DB::table('students')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'student_no' => 'ST-001',
+            'full_name' => 'Test Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $enrollmentId = DB::table('enrollments')->insertGetId([
+            'student_id' => $studentId,
+            'section_id' => $sectionId,
+            'academic_year_id' => $academicYearId,
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('student_behavior_records')->insert([
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'category' => 'conduct_concern',
+            'severity' => 'moderate',
+            'title' => 'Behavior observation',
+            'observed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $assessment = app(StudentRiskAssessmentService::class)->assess(
+            app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
+            $now
+        );
+
+        self::assertSame('insufficient_data', $assessment->risk_level);
+        self::assertGreaterThan(0, $assessment->risk_score);
+        self::assertDatabaseHas('student_alerts', [
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'category' => 'missing_assessment',
+        ]);
+    }
+}
