@@ -177,8 +177,8 @@ class AcademicIntegrityService
             'is_active' => ['sometimes', 'boolean'],
         ])->validate();
 
-        $assignment = TeachingAssignment::with(['section', 'academicYear'])->findOrFail($validated['teaching_assignment_id']);
-        $section = Section::with('branch')->findOrFail($validated['section_id']);
+        $assignment = TeachingAssignment::with(['section', 'academicYear', 'teacher'])->findOrFail($validated['teaching_assignment_id']);
+        $section = Section::with(['branch', 'schoolClass'])->findOrFail($validated['section_id']);
         $errors = [];
 
         if ((int) $assignment->section_id !== (int) $section->id) {
@@ -186,6 +186,18 @@ class AcademicIntegrityService
         }
         if ((int) $assignment->academic_year_id !== (int) $section->academic_year_id) {
             $errors['teaching_assignment_id'] = 'تكليف التدريس لا يتبع السنة الدراسية للشعبة.';
+        }
+
+        $teacher = $assignment->teacher;
+        $branch = $section->branch;
+        if (!$teacher || $teacher->employment_status !== 'active'
+            || !$branch
+            || (int) $teacher->institution_id !== (int) $branch->institution_id
+            || (int) $teacher->branch_id !== (int) $section->branch_id) {
+            $errors['teaching_assignment_id'] = 'يجب أن يكون المعلم موظفاً نشطاً في فرع الشعبة نفسه.';
+        }
+        if (!$branch || (int) $section->schoolClass?->institution_id !== (int) $branch->institution_id) {
+            $errors['section_id'] = 'الشعبة والصف الدراسي يجب أن يتبعا المؤسسة نفسها.';
         }
 
         $academicYear = $assignment->academicYear;
