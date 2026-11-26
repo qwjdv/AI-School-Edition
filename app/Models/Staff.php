@@ -55,4 +55,6 @@ class Staff extends Model
     {
         return $this->hasMany(TeachingAssignment::class, 'teacher_id');
     }
+
+    public function transportVehicles(): HasMany { return $this->hasMany(TransportVehicle::class, 'driver_id'); }
 }
