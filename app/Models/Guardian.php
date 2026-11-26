@@ -28,8 +28,12 @@ class Guardian extends Model
 
     public function students(): BelongsToMany
     {
-        return $this->belongsToMany(Student::class)
-            ->withPivot([
+        return $this->belongsToMany(
+            Student::class,
+            'guardian_student',
+            'guardian_id',
+            'student_id'
+        )->withPivot([
                 'relationship',
                 'is_primary',
                 'can_receive_notifications',
