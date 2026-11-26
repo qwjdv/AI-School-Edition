@@ -157,6 +157,7 @@ class StudentRelationshipAccessTest extends TestCase
         $sections = [];
         foreach (['A', 'B'] as $name) {
             $sections[] = DB::table('sections')->insertGetId([
+                'institution_id' => $institution,
                 'branch_id' => $branch,
                 'class_id' => $class,
                 'academic_year_id' => $year,
