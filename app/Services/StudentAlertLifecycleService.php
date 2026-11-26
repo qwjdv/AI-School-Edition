@@ -77,6 +77,8 @@ class StudentAlertLifecycleService
 
             $previousAssignee = $alert->assigned_to;
             $alert->update(['assigned_to' => $assignee->id]);
+            $this->recordAudit($alert, $actorUserId, 'student_alert.assigned',
+                ['assigned_to' => $previousAssignee], ['assigned_to' => $assignee->id]);
 
             $this->recordEvent(
                 $alert,
@@ -181,6 +183,8 @@ class StudentAlertLifecycleService
             }
 
             $alert->update(array_merge(['status' => $newStatus], $extraAttributes));
+            $this->recordAudit($alert, $actorUserId, 'student_alert.'.$eventType,
+                ['status' => $oldStatus], ['status' => $newStatus]);
 
             $this->recordEvent(
                 $alert,
@@ -214,5 +218,24 @@ class StudentAlertLifecycleService
             'metadata' => $metadata === [] ? null : $metadata,
             'occurred_at' => now(),
         ]);
+    }
+
+    private function recordAudit(
+        StudentAlert $alert,
+        int $actorUserId,
+        string $event,
+        array $oldValues,
+        array $newValues
+    ): void {
+        $student = $alert->student()->firstOrFail();
+        app(AuditLogService::class)->record(
+            $alert,
+            $event,
+            User::query()->findOrFail($actorUserId),
+            $oldValues,
+            $newValues,
+            $student->institution_id === null ? null : (int) $student->institution_id,
+            $student->branch_id === null ? null : (int) $student->branch_id,
+        );
     }
 }
