@@ -9,19 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Enrollment extends Model
 {
     protected $fillable = [
-        'student_id',
-        'section_id',
-        'academic_year_id',
-        'enrollment_date',
-        'status',
-        'notes',
+        'student_id', 'section_id', 'academic_year_id',
+        'enrollment_date', 'status', 'notes',
     ];
 
     protected function casts(): array
     {
-        return [
-            'enrollment_date' => 'date',
-        ];
+        return ['enrollment_date' => 'date'];
     }
 
     public function student(): BelongsTo
@@ -67,5 +61,10 @@ class Enrollment extends Model
     public function interventions(): HasMany
     {
         return $this->hasMany(StudentIntervention::class);
+    }
+
+    public function behaviorRecords(): HasMany
+    {
+        return $this->hasMany(StudentBehaviorRecord::class);
     }
 }
