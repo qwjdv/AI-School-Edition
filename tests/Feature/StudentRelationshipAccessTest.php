@@ -218,13 +218,17 @@ class StudentRelationshipAccessTest extends TestCase
             'updated_at' => $now,
         ]);
 
-        $permissionId = DB::table('permissions')->insertGetId([
-            'name' => 'View students',
-            'slug' => 'students.view',
-            'module' => 'students',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        $permissionId = DB::table('permissions')->where('slug', 'students.view')->value('id');
+
+        if (!$permissionId) {
+            $permissionId = DB::table('permissions')->insertGetId([
+                'name' => 'View students',
+                'slug' => 'students.view',
+                'module' => 'students',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
 
         DB::table('role_permissions')->insert([
             'role_id' => $roleId,
