@@ -553,7 +553,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         }
 
         $calculatedAssessment = app(StudentRiskAssessmentService::class)->assess(
-            app(\\App\\Models\\Enrollment::class)->findOrFail($enrollmentId),
+            app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
             $now
         );
         $indicators = collect($calculatedAssessment->indicators)->keyBy('key');
