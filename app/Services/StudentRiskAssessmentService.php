@@ -153,7 +153,8 @@ class StudentRiskAssessmentService
 
         $score = min(100, max(0, $score));
         $evidenceCount = $attendanceCount + $percentages->count() + $behaviorCount;
-        $riskLevel = $evidenceCount === 0
+        $hasAcademicEvidence = $attendanceCount > 0 || $percentages->isNotEmpty();
+        $riskLevel = !$hasAcademicEvidence
             ? 'insufficient_data'
             : match (true) {
                 $score >= 75 => 'critical',
