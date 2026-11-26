@@ -117,7 +117,14 @@ return new class extends Migration
                 ) : [];
 
                 if (!$shared || (int) ($shared[0]->aggregate ?? 0) === 0) {
-                    DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                    $remaining = DB::selectOne(
+                        'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                        [$tableName, $name]
+                    );
+
+                    if ((int) $remaining->aggregate > 0) {
+                        DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                    }
                 } else {
                     // Move the FK support to a separate index, freeing this FK's name.
                     $columns = DB::select(
@@ -138,7 +145,14 @@ return new class extends Migration
                         DB::statement("ALTER TABLE `{$tableName}` ADD INDEX `{$supportName}` ({$columnList})");
                     }
 
-                    DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                    $remaining = DB::selectOne(
+                        'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                        [$tableName, $name]
+                    );
+
+                    if ((int) $remaining->aggregate > 0) {
+                        DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                    }
                 }
             }
         };
