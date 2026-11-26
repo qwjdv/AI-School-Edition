@@ -352,6 +352,30 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'status' => 'completed',
         ]);
         try {
+            Exam::create([
+                'institution_id' => $institutionId, 'section_id' => $sectionId,
+                'subject_id' => $subjectId, 'academic_year_id' => $academicYearId,
+                'term_id' => $termId, 'name' => 'Invalid Test', 'exam_type' => 'monthly',
+                'exam_date' => '2026-10-02', 'total_marks' => 0, 'passing_marks' => 0,
+            ]);
+            self::fail('يجب رفض اختبار بدرجة نهائية صفر.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
+
+        try {
+            Exam::create([
+                'institution_id' => $institutionId, 'section_id' => $sectionId,
+                'subject_id' => $subjectId, 'academic_year_id' => $academicYearId,
+                'term_id' => $termId, 'name' => 'Invalid Passing Mark', 'exam_type' => 'monthly',
+                'exam_date' => '2026-10-02', 'total_marks' => 100, 'passing_marks' => 101,
+            ]);
+            self::fail('يجب رفض درجة نجاح أعلى من الدرجة النهائية.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
+
+        try {
             Grade::create(['exam_id' => $exam->id, 'enrollment_id' => $enrollmentId, 'marks_obtained' => 101]);
             self::fail('يجب رفض الدرجة التي تتجاوز الدرجة النهائية للاختبار.');
         } catch (ValidationException) {
