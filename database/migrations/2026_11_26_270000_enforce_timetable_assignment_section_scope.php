@@ -31,7 +31,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('timetable_entries', function (Blueprint $table) {
-            $table->dropForeign('timetable_assignment_section_fk');
+            $table->dropForeign(['teaching_assignment_id', 'section_id']);
         });
 
         Schema::table('teaching_assignments', function (Blueprint $table) {
