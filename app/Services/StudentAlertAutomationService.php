@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Enrollment;
 use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
 use App\Models\StudentRiskAssessment;
@@ -10,6 +11,7 @@ class StudentAlertAutomationService
 {
     /**
      * Create one traceable inbox alert for a meaningful risk assessment.
+     * Reassessments update an existing open alert instead of spamming duplicates.
      * Recipient assignment is intentionally left to authorized school staff.
      */
     public function createFromAssessment(StudentRiskAssessment $assessment): ?StudentAlert
@@ -18,23 +20,72 @@ class StudentAlertAutomationService
             return null;
         }
 
-        $severity = match ($assessment->risk_level) {
-            'critical' => 'critical',
-            'high' => 'urgent',
-            default => 'warning',
-        };
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($assessment) {
+            // Serialize assessments for this enrollment before checking for an open alert.
+            Enrollment::query()
+                ->whereKey($assessment->enrollment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $recommendations = $assessment->recommended_actions ?? [];
-        $message = $assessment->explanation;
-        if ($recommendations !== []) {
-            $message .= "\n\nالتوصيات الأولية:\n- " . implode("\n- ", $recommendations);
-        }
+            $severity = match ($assessment->risk_level) {
+                'critical' => 'critical',
+                'high' => 'urgent',
+                default => 'warning',
+            };
 
-        $dedupeKey = 'risk-assessment:' . $assessment->getKey();
+            $recommendations = $assessment->recommended_actions ?? [];
+            $message = $assessment->explanation;
+            if ($recommendations !== []) {
+                $message .= "\n\nالتوصيات الأولية:\n- " . implode("\n- ", $recommendations);
+            }
 
-        $alert = StudentAlert::firstOrCreate(
-            ['dedupe_key' => $dedupeKey],
-            [
+            $context = [
+                'risk_level' => $assessment->risk_level,
+                'risk_score' => $assessment->risk_score,
+                'model_version' => $assessment->model_version,
+                'period_start' => $assessment->period_start?->toDateString(),
+                'period_end' => $assessment->period_end?->toDateString(),
+            ];
+
+            $alert = StudentAlert::query()
+                ->where('enrollment_id', $assessment->enrollment_id)
+                ->where('category', 'general_risk')
+                ->whereIn('status', ['new', 'acknowledged', 'in_progress'])
+                ->orderByDesc('detected_at')
+                ->lockForUpdate()
+                ->first();
+
+            if ($alert) {
+                $alert->update([
+                    'risk_assessment_id' => $assessment->getKey(),
+                    'severity' => $severity,
+                    'title' => 'تنبيه تعثر دراسي: ' . $this->riskLabel($assessment->risk_level),
+                    'message' => $message,
+                    'context' => $context,
+                    'detected_at' => $assessment->assessed_at ?? now(),
+                ]);
+
+                StudentAlertEvent::create([
+                    'alert_id' => $alert->id,
+                    'actor_user_id' => null,
+                    'event_type' => 'comment_added',
+                    'from_status' => $alert->status,
+                    'to_status' => $alert->status,
+                    'note' => 'تم تحديث بيانات التنبيه بعد إعادة تقييم مخاطر الطالب؛ بقي التنبيه مفتوحاً دون إنشاء تنبيه مكرر.',
+                    'metadata' => [
+                        'source' => 'risk_reassessment',
+                        'risk_assessment_id' => $assessment->id,
+                        'risk_level' => $assessment->risk_level,
+                        'risk_score' => $assessment->risk_score,
+                        'model_version' => $assessment->model_version,
+                    ],
+                    'occurred_at' => $assessment->assessed_at ?? now(),
+                ]);
+
+                return $alert->refresh();
+            }
+
+            $alert = StudentAlert::create([
                 'student_id' => $assessment->student_id,
                 'enrollment_id' => $assessment->enrollment_id,
                 'risk_assessment_id' => $assessment->getKey(),
@@ -43,18 +94,11 @@ class StudentAlertAutomationService
                 'title' => 'تنبيه تعثر دراسي: ' . $this->riskLabel($assessment->risk_level),
                 'message' => $message,
                 'status' => 'new',
-                'context' => [
-                    'risk_level' => $assessment->risk_level,
-                    'risk_score' => $assessment->risk_score,
-                    'model_version' => $assessment->model_version,
-                    'period_start' => $assessment->period_start?->toDateString(),
-                    'period_end' => $assessment->period_end?->toDateString(),
-                ],
+                'dedupe_key' => 'risk-assessment:' . $assessment->getKey(),
+                'context' => $context,
                 'detected_at' => $assessment->assessed_at ?? now(),
-            ]
-        );
+            ]);
 
-        if ($alert->wasRecentlyCreated) {
             StudentAlertEvent::create([
                 'alert_id' => $alert->id,
                 'actor_user_id' => null,
@@ -69,9 +113,9 @@ class StudentAlertAutomationService
                 ],
                 'occurred_at' => $assessment->assessed_at ?? now(),
             ]);
-        }
 
-        return $alert;
+            return $alert;
+        });
     }
 
     private function riskLabel(string $level): string
