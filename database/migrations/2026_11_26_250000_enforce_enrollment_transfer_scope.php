@@ -13,10 +13,6 @@ return new class extends Migration
             $table->unique(['id', 'branch_id', 'academic_year_id'], 'enrollments_id_branch_year_unique');
         });
 
-        Schema::table('sections', function (Blueprint $table) {
-            $table->unique(['id', 'academic_year_id'], 'sections_id_year_unique');
-        });
-
         Schema::table('enrollment_transfers', function (Blueprint $table) {
             $table->unsignedBigInteger('branch_id')->nullable()->after('enrollment_id');
             $table->unsignedBigInteger('academic_year_id')->nullable()->after('branch_id');
@@ -80,10 +76,6 @@ return new class extends Migration
                 }
             }
             $table->dropColumn(['branch_id', 'academic_year_id']);
-        });
-
-        Schema::table('sections', function (Blueprint $table) {
-            $table->dropUnique('sections_id_year_unique');
         });
 
         Schema::table('enrollments', function (Blueprint $table) {
