@@ -4,15 +4,13 @@ namespace App\Services;
 
 use App\Models\Staff;
 use App\Models\StudentAlert;
-use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 class StudentAlertQueryService
 {
     /**
-     * Return only alerts attached to students visible to the current user.
-     * Scope is applied in SQL before pagination to prevent tenant data leaks.
+     * Apply tenant and teaching-assignment visibility in SQL before pagination.
      */
     public function forUser(User $user): Builder
     {
@@ -21,12 +19,11 @@ class StudentAlertQueryService
             ->whereHas('permissions', fn ($query) => $query->where('permissions.slug', 'alerts.view'))
             ->get(['roles.id', 'roles.slug', 'roles.scope']);
 
-        $query = StudentAlert::query()
-            ->with([
-                'student:id,full_name,institution_id,branch_id',
-                'riskAssessment:id,risk_level,risk_score,confidence_score,assessed_at',
-                'assignee:id,name',
-            ]);
+        $query = StudentAlert::query()->with([
+            'student:id,full_name,institution_id,branch_id',
+            'riskAssessment:id,risk_level,risk_score,confidence_score,assessed_at',
+            'assignee:id,name',
+        ]);
 
         if ($roles->contains(fn ($role) => $role->scope === 'platform')) {
             return $query;
@@ -36,6 +33,10 @@ class StudentAlertQueryService
             foreach ($roles as $role) {
                 $institutionId = $role->pivot->institution_id;
                 $branchId = $role->pivot->branch_id;
+
+                if (!$institutionId || ($role->scope === 'branch' && !$branchId)) {
+                    continue;
+                }
 
                 if ($role->slug === 'parent') {
                     $visible->orWhereHas('student.guardians', function (Builder $guardians) use ($user, $institutionId) {
@@ -47,6 +48,10 @@ class StudentAlertQueryService
                 }
 
                 if ($role->slug === 'teacher') {
+                    if (!$branchId) {
+                        continue;
+                    }
+
                     $staffIds = Staff::query()
                         ->where('user_id', $user->id)
                         ->where('institution_id', $institutionId)
