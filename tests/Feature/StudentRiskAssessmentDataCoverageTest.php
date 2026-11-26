@@ -120,17 +120,47 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
-        $this->expectException(QueryException::class);
+        try {
+            DB::table('enrollments')->insert([
+                'student_id' => $studentId,
+                'branch_id' => $otherBranchId,
+                'section_id' => $sectionId,
+                'academic_year_id' => $academicYearId,
+                'enrollment_date' => '2026-09-02',
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            self::fail('يجب منع تسجيل الطالب في فرع آخر.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
 
-        DB::table('enrollments')->insert([
-            'student_id' => $studentId,
-            'branch_id' => $otherBranchId,
-            'section_id' => $sectionId,
-            'academic_year_id' => $academicYearId,
-            'enrollment_date' => '2026-09-02',
-            'status' => 'active',
+        $nextYearId = DB::table('academic_years')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => '2027-2028',
+            'start_date' => '2027-09-01',
+            'end_date' => '2028-06-30',
+            'is_current' => false,
+            'status' => 'planned',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        try {
+            DB::table('enrollments')->insert([
+                'student_id' => $studentId,
+                'branch_id' => $branchId,
+                'section_id' => $sectionId,
+                'academic_year_id' => $nextYearId,
+                'enrollment_date' => '2027-09-01',
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            self::fail('يجب منع ربط التسجيل بشعبة من سنة دراسية أخرى.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
     }
 }
