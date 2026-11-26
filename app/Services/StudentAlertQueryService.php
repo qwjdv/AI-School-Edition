@@ -39,9 +39,16 @@ class StudentAlertQueryService
                 }
 
                 if ($role->slug === 'parent') {
-                    $visible->orWhereHas('student.guardians', function (Builder $guardians) use ($user, $institutionId) {
-                        $guardians->where('guardians.user_id', $user->id)
-                            ->where('guardians.institution_id', $institutionId);
+                    $visible->orWhereHas('student', function (Builder $students) use ($user, $institutionId, $branchId, $role) {
+                        $students->where('institution_id', $institutionId)
+                            ->whereHas('guardians', function (Builder $guardians) use ($user, $institutionId) {
+                                $guardians->where('guardians.user_id', $user->id)
+                                    ->where('guardians.institution_id', $institutionId);
+                            });
+
+                        if ($role->scope === 'branch') {
+                            $students->where('branch_id', $branchId);
+                        }
                     });
 
                     continue;
