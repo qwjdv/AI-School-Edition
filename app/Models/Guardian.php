@@ -13,6 +13,7 @@ class Guardian extends Model
 
     protected $fillable = [
         'institution_id',
+        'user_id',
         'full_name',
         'phone',
         'email',
