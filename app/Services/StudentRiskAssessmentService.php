@@ -166,6 +166,10 @@ class StudentRiskAssessmentService
     {
         $actions = [];
 
+        if ($absenceRate === null && $averageGrade === null) {
+            $actions[] = 'البيانات الحالية غير كافية لتقدير مستوى الطالب؛ يجب استكمال سجلات الحضور والدرجات قبل الاعتماد على التقييم.';
+        }
+
         if ($absenceRate !== null && $absenceRate >= 15) {
             $actions[] = 'التواصل مع ولي الأمر للتحقق من أسباب الغياب ووضع خطة للانتظام.';
         }
@@ -200,6 +204,7 @@ class StudentRiskAssessmentService
     ): string {
         $parts = [
             'التقييم ناتج عن قواعد أولية قابلة للتفسير، وليس تنبؤاً صادراً عن نموذج تعلم آلي مدرّب.',
+            'مؤشر اكتمال البيانات المسجل في confidence_score يعكس كمية الأدلة المتاحة فقط، ولا يمثل احتمال صحة التقييم.',
             'درجة المخاطر: ' . $score . '/100 (' . $riskLevel . ').',
         ];
 
