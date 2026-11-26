@@ -162,5 +162,34 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         } catch (QueryException) {
             self::assertTrue(true);
         }
+        $subjectId = DB::table('subjects')->insertGetId([
+            'institution_id' => $institutionId, 'name' => 'Mathematics',
+            'code' => 'MATH-'.uniqid(), 'type' => 'compulsory', 'is_active' => true,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $termId = DB::table('terms')->insertGetId([
+            'academic_year_id' => $academicYearId, 'name' => 'First Term', 'term_number' => 1,
+            'start_date' => '2026-09-01', 'end_date' => '2026-12-31',
+            'is_current' => true, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $exam = Exam::create([
+            'institution_id' => $institutionId, 'section_id' => $sectionId,
+            'subject_id' => $subjectId, 'academic_year_id' => $academicYearId,
+            'term_id' => $termId, 'name' => 'First Test', 'exam_type' => 'monthly',
+            'exam_date' => '2026-10-01', 'total_marks' => 100, 'passing_marks' => 50,
+            'status' => 'completed',
+        ]);
+        try {
+            Grade::create(['exam_id' => $exam->id, 'enrollment_id' => $enrollmentId, 'marks_obtained' => 101]);
+            self::fail('يجب رفض الدرجة التي تتجاوز الدرجة النهائية للاختبار.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
+        $grade = Grade::create([
+            'exam_id' => $exam->id, 'enrollment_id' => $enrollmentId, 'marks_obtained' => 75,
+        ]);
+        self::assertSame($sectionId, (int) $grade->section_id);
+        self::assertSame($academicYearId, (int) $grade->academic_year_id);
+
     }
 }
