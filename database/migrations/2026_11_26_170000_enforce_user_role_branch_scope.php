@@ -27,11 +27,20 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('user_roles', function (Blueprint $table) {
-            $table->dropForeign('user_roles_institution_branch_fk');
+        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->dropForeign($columns);
+                return;
+            }
+
+            $table->dropForeign($name);
+        };
+
+        Schema::table('user_roles', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'user_roles_institution_branch_fk', ['institution_id', 'branch_id']);
         });
 
-        Schema::table('branches', function (Blueprint $table) {
+        Schema::table('branches', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('branches_institution_id_id_unique');
         });
     }
