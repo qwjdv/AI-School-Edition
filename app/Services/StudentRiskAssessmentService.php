@@ -34,6 +34,7 @@ class StudentRiskAssessmentService
 
         $grades = $enrollment->grades()
             ->with('exam:id,exam_date,total_marks')
+            ->where('status', 'graded')
             ->whereHas('exam', function ($query) use ($start, $end) {
                 $query->whereBetween('exam_date', [$start->toDateString(), $end->toDateString()])
                     ->where('total_marks', '>', 0);
@@ -44,7 +45,7 @@ class StudentRiskAssessmentService
 
         $behaviorRecords = $enrollment->behaviorRecords()
             ->whereBetween('observed_at', [$start, $end->copy()->endOfDay()])
-            ->whereIn('category', ['conduct_concern', 'peer_interaction'])
+            ->where('category', 'conduct_concern')
             ->whereIn('severity', ['moderate', 'high'])
             ->get(['category', 'severity']);
 
