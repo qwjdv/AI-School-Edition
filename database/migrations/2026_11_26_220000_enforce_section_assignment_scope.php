@@ -13,10 +13,6 @@ return new class extends Migration
             $table->unique(['institution_id', 'id'], 'classes_institution_id_unique');
         });
 
-        Schema::table('branches', function (Blueprint $table) {
-            $table->unique(['institution_id', 'id'], 'branches_institution_id_unique');
-        });
-
         Schema::table('academic_years', function (Blueprint $table) {
             $table->unique(['institution_id', 'id'], 'academic_years_institution_id_unique');
         });
@@ -112,10 +108,6 @@ return new class extends Migration
 
         Schema::table('academic_years', function (Blueprint $table) {
             $table->dropUnique('academic_years_institution_id_unique');
-        });
-
-        Schema::table('branches', function (Blueprint $table) {
-            $table->dropUnique('branches_institution_id_unique');
         });
 
         Schema::table('classes', function (Blueprint $table) {
