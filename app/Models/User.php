@@ -99,4 +99,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudentRiskAssessment::class, 'reviewed_by');
     }
+
+    public function assignedStudentInterventions(): HasMany
+    {
+        return $this->hasMany(StudentIntervention::class, 'assigned_to');
+    }
+
+    public function createdStudentInterventions(): HasMany
+    {
+        return $this->hasMany(StudentIntervention::class, 'created_by');
+    }
 }
