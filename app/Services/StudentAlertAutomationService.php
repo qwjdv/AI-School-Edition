@@ -22,6 +22,10 @@ class StudentAlertAutomationService
             return $this->createDataQualityAlert($assessment);
         }
 
+        // Close only the data-quality case once academic evidence becomes available.
+        // Risk alerts remain open for a staff member to review and resolve.
+        $this->resolveOpenDataQualityAlert($assessment);
+
         if ($assessment->risk_level === 'low') {
             return $this->refreshOpenAlertForLowRisk($assessment);
         }
@@ -131,6 +135,53 @@ class StudentAlertAutomationService
             $this->notifyGuardiansAfterCommit($alert);
 
             return $alert;
+        });
+    }
+
+    /**
+     * Resolve a missing-data alert when a later assessment has sufficient evidence.
+     */
+    private function resolveOpenDataQualityAlert(StudentRiskAssessment $assessment): void
+    {
+        DB::transaction(function () use ($assessment) {
+            Enrollment::query()
+                ->whereKey($assessment->enrollment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $alert = StudentAlert::query()
+                ->where('enrollment_id', $assessment->enrollment_id)
+                ->where('category', 'missing_assessment')
+                ->whereIn('status', ['new', 'acknowledged', 'in_progress'])
+                ->orderByDesc('detected_at')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$alert) {
+                return;
+            }
+
+            $previousStatus = $alert->status;
+            $alert->update([
+                'status' => 'resolved',
+                'resolved_at' => $assessment->assessed_at ?? now(),
+                'resolved_by' => null,
+            ]);
+
+            StudentAlertEvent::create([
+                'alert_id' => $alert->id,
+                'actor_user_id' => null,
+                'event_type' => 'status_changed',
+                'from_status' => $previousStatus,
+                'to_status' => 'resolved',
+                'note' => 'أصبحت بيانات الطالب كافية لإجراء تقييم المخاطر؛ أُغلق تنبيه نقص البيانات آلياً.',
+                'metadata' => [
+                    'source' => 'data_quality_restored',
+                    'risk_assessment_id' => $assessment->id,
+                    'risk_level' => $assessment->risk_level,
+                ],
+                'occurred_at' => $assessment->assessed_at ?? now(),
+            ]);
         });
     }
 
