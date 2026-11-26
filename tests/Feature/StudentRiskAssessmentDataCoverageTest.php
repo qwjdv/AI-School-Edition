@@ -200,7 +200,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ]);
 
         $lowRiskAssessment = app(StudentRiskAssessmentService::class)->assess(
-            app(\\App\\Models\\Enrollment::class)->findOrFail($enrollmentId),
+            app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
             $now
         );
 
