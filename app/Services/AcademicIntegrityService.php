@@ -26,7 +26,7 @@ class AcademicIntegrityService
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'term_id' => ['required', 'integer', 'exists:terms,id'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:150'],
             'exam_date' => ['required', 'date'],
             'total_marks' => ['required', 'numeric', 'gt:0'],
             'passing_marks' => ['required', 'numeric', 'gte:0', 'lte:total_marks'],
