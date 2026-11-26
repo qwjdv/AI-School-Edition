@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -17,16 +18,29 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    // سجلات الحضور التي سجلها المستخدم
+    public function attendanceRecords(): HasMany
+    {
+        return $this->hasMany(AttendanceRecord::class, 'recorded_by');
+    }
+
+    // الاختبارات التي أنشأها المستخدم
+    public function examsCreated(): HasMany
+    {
+        return $this->hasMany(Exam::class, 'created_by');
+    }
+
+    // الدرجات التي أدخلها المستخدم
+    public function gradesEntered(): HasMany
+    {
+        return $this->hasMany(Grade::class, 'entered_by');
     }
 }
