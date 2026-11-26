@@ -31,6 +31,17 @@ class AssessStudentRisk extends Command
         $this->line('اكتمال البيانات: ' . $assessment->confidence_score . '%');
         $this->line('إصدار القواعد: ' . $assessment->model_version);
 
+        $alert = $assessment->student->alerts()
+            ->where('risk_assessment_id', $assessment->id)
+            ->first();
+
+        if ($alert) {
+            $this->warn('تم إنشاء تنبيه متابعة بمستوى: ' . $alert->severity);
+            $this->line('حالة التنبيه: ' . $alert->status);
+        } else {
+            $this->line('لم يتطلب هذا التقييم إنشاء تنبيه تلقائي.');
+        }
+
         return self::SUCCESS;
     }
 }
