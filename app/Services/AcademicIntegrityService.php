@@ -77,8 +77,8 @@ class AcademicIntegrityService
             'marks_obtained' => ['required', 'numeric', 'gte:0'],
         ])->validate();
 
-        $exam = Exam::with('section')->findOrFail($validated['exam_id']);
-        $enrollment = Enrollment::with('section')->findOrFail($validated['enrollment_id']);
+        $exam = Exam::with('section.branch')->findOrFail($validated['exam_id']);
+        $enrollment = Enrollment::with(['section.branch', 'student'])->findOrFail($validated['enrollment_id']);
         $errors = [];
 
         if ((float) $validated['marks_obtained'] > (float) $exam->total_marks) {
@@ -89,6 +89,13 @@ class AcademicIntegrityService
         }
         if ((int) $enrollment->academic_year_id !== (int) $exam->academic_year_id) {
             $errors['enrollment_id'] = 'تسجيل الطالب لا يتبع السنة الدراسية للاختبار.';
+        }
+        $examBranch = $exam->section?->branch;
+        $student = $enrollment->student;
+        if (!$examBranch || !$student
+            || (int) $student->institution_id !== (int) $examBranch->institution_id
+            || (int) $student->branch_id !== (int) $examBranch->id) {
+            $errors['enrollment_id'] = 'الطالب لا يتبع المؤسسة والفرع المرتبطين بشعبة الاختبار.';
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
@@ -108,7 +115,7 @@ class AcademicIntegrityService
             'status' => ['required', 'in:present,absent,late,excused'],
         ])->validate();
 
-        $enrollment = Enrollment::with('academicYear')->findOrFail($validated['enrollment_id']);
+        $enrollment = Enrollment::with(['academicYear', 'section.branch', 'student'])->findOrFail($validated['enrollment_id']);
         $date = date('Y-m-d', strtotime($validated['attendance_date']));
         $errors = [];
 
@@ -119,6 +126,14 @@ class AcademicIntegrityService
         $year = $enrollment->academicYear;
         if ($year && ($date < $year->start_date->format('Y-m-d') || $date > $year->end_date->format('Y-m-d'))) {
             $errors['attendance_date'] = 'تاريخ الحضور يجب أن يقع داخل حدود السنة الدراسية للتسجيل.';
+        }
+
+        $branch = $enrollment->section?->branch;
+        $student = $enrollment->student;
+        if (!$branch || !$student
+            || (int) $student->institution_id !== (int) $branch->institution_id
+            || (int) $student->branch_id !== (int) $branch->id) {
+            $errors['enrollment_id'] = 'بيانات الطالب والشعبة لا تتبع المؤسسة والفرع نفسيهما.';
         }
 
         if ($errors !== []) {
