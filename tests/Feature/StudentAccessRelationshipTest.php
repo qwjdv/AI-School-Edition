@@ -122,6 +122,153 @@ class StudentAccessRelationshipTest extends TestCase
         );
     }
 
+    public function test_teacher_cannot_access_students_through_an_assignment_from_a_past_year(): void
+    {
+        $scope = $this->schoolScope();
+        $teacher = User::factory()->create();
+        $this->assignRole($teacher, 'teacher', $scope);
+
+        $staffId = DB::table('staff')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'user_id' => $teacher->id,
+            'job_title' => 'Teacher',
+            'employment_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $currentSection = $this->section($scope, 'CURRENT');
+        $student = $this->student($scope, 'ST-CURRENT');
+        $this->enroll($student, $currentSection, $scope);
+
+        $pastYear = DB::table('academic_years')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'name' => '2025-2026',
+            'start_date' => '2025-09-01',
+            'end_date' => '2026-06-30',
+            'is_current' => false,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $pastSection = DB::table('sections')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'class_id' => $scope['class'],
+            'academic_year_id' => $pastYear,
+            'name' => 'PAST',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('teaching_assignments')->insert([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'teacher_id' => $staffId,
+            'subject_id' => $scope['subject'],
+            'section_id' => $pastSection,
+            'academic_year_id' => $pastYear,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertFalse(
+            app(StudentAccessService::class)->canAccess(
+                $teacher,
+                Student::findOrFail($student),
+                'students.view'
+            )
+        );
+    }
+
+    public function test_parent_guardian_account_from_another_institution_cannot_access_student(): void
+    {
+        $studentScope = $this->schoolScope();
+        $otherScope = $this->schoolScope();
+        $parent = User::factory()->create();
+        $this->assignRole($parent, 'parent', $studentScope);
+
+        DB::table('guardians')->insert([
+            'institution_id' => $otherScope['institution'],
+            'user_id' => $parent->id,
+            'full_name' => 'Guardian In Another Institution',
+            'phone' => '770000099',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $student = $this->student($studentScope, 'ST-OTHER-INSTITUTION');
+
+        self::assertFalse(
+            app(StudentAccessService::class)->canAccess(
+                $parent,
+                Student::findOrFail($student),
+                'students.view'
+            )
+        );
+    }
+
+    public function test_parent_link_does_not_bypass_students_view_permission(): void
+    {
+        $scope = $this->schoolScope();
+        $parent = User::factory()->create();
+        $this->assignRoleWithoutStudentPermission($parent, 'parent', $scope);
+        $student = $this->student($scope, 'ST-NO-PERMISSION');
+
+        $guardianId = DB::table('guardians')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'user_id' => $parent->id,
+            'full_name' => 'Linked Guardian',
+            'phone' => '770000098',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('guardian_student')->insert([
+            'institution_id' => $scope['institution'],
+            'student_id' => $student,
+            'guardian_id' => $guardianId,
+            'relationship' => 'father',
+            'is_primary' => true,
+            'can_receive_notifications' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertFalse(
+            app(StudentAccessService::class)->canAccess(
+                $parent,
+                Student::findOrFail($student),
+                'students.view'
+            )
+        );
+    }
+
+    private function assignRoleWithoutStudentPermission(User $user, string $slug, array $scope): void
+    {
+        $now = now();
+        $roleId = DB::table('roles')->insertGetId([
+            'name' => ucfirst($slug),
+            'slug' => $slug.'-no-student-permission',
+            'scope' => 'branch',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('user_roles')->insert([
+            'user_id' => $user->id,
+            'role_id' => $roleId,
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
     private function schoolScope(): array
     {
         $now = now();
