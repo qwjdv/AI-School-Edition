@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\Unit;
+namespace Tests\\Unit;
 
-use App\Models\StudentAlert;
-use App\Notifications\StudentAlertNotification;
-use Carbon\Carbon;
-use PHPUnit\Framework\TestCase;
+use App\\Models\\StudentAlert;
+use App\\Notifications\\StudentAlertNotification;
+use Carbon\\Carbon;
+use Tests\\TestCase;
 
 class StudentAlertNotificationTest extends TestCase
 {
@@ -23,7 +23,7 @@ class StudentAlertNotificationTest extends TestCase
 
         $notification = new StudentAlertNotification($alert, 'guardian');
 
-        self::assertSame(['database'], $notification->via(new \stdClass()));
+        self::assertSame(['database'], $notification->via(new \\stdClass()));
 
         self::assertSame([
             'kind' => 'student_alert',
@@ -35,6 +35,6 @@ class StudentAlertNotificationTest extends TestCase
             'status' => 'new',
             'audience' => 'guardian',
             'detected_at' => Carbon::parse('2026-11-26 08:00:00')->toISOString(),
-        ], $notification->toDatabase(new \stdClass()));
+        ], $notification->toDatabase(new \\stdClass()));
     }
 }
