@@ -70,7 +70,7 @@ return new class extends Migration
                 return;
             }
 
-            $table->dropForeign($name);
+            DB::statement("ALTER TABLE `{$tableName}` DROP FOREIGN KEY `{$name}`");
 
             $index = DB::selectOne(
                 'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
