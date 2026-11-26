@@ -31,6 +31,12 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
 
+      - name: Verify migrations
+        run: php artisan migrate --force
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+
       - name: Run tests
         run: php artisan test
         env:
@@ -70,6 +76,16 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: ai_school_edition
+          DB_USERNAME: root
+          DB_PASSWORD: root
+
+      - name: Verify migrations on MariaDB 10.4
+        run: php artisan migrate --force
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
