@@ -130,14 +130,15 @@ class StudentRiskAssessmentService
         }
 
         $score = min(100, max(0, $score));
-        $riskLevel = match (true) {
-            $score >= 75 => 'critical',
-            $score >= 50 => 'high',
-            $score >= 25 => 'moderate',
-            default => 'low',
-        };
-
         $evidenceCount = $attendanceCount + $percentages->count();
+        $riskLevel = $evidenceCount === 0
+            ? 'insufficient_data'
+            : match (true) {
+                $score >= 75 => 'critical',
+                $score >= 50 => 'high',
+                $score >= 25 => 'moderate',
+                default => 'low',
+            };
         $confidence = min(95, round(($attendanceCount / 10 * 50) + ($percentages->count() / 4 * 45), 2));
         if ($evidenceCount === 0) {
             $confidence = 0;
