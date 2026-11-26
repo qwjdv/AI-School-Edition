@@ -25,7 +25,9 @@ class StudentAlertQueryService
             'assignee:id,name',
         ]);
 
-        if ($roles->contains(fn ($role) => $role->scope === 'platform')) {
+        if ($roles->contains(fn ($role) => $role->scope === 'platform'
+            && $role->pivot->institution_id === null
+            && $role->pivot->branch_id === null)) {
             return $query;
         }
 
