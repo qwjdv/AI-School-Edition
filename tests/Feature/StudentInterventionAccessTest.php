@@ -142,6 +142,58 @@ class StudentInterventionAccessTest extends TestCase
         ]);
     }
 
+    public function test_cancelling_one_intervention_keeps_alert_in_progress_when_another_is_active(): void
+    {
+        $scope = $this->schoolScope();
+        $user = User::factory()->create();
+        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $student = $this->student($scope['institution'], $scope['branch']);
+        $now = now();
+
+        $alert = DB::table('student_alerts')->insertGetId([
+            'student_id' => $student,
+            'category' => 'general_risk',
+            'severity' => 'warning',
+            'title' => 'Academic follow-up',
+            'message' => 'Student needs support.',
+            'status' => 'in_progress',
+            'detected_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $interventions = collect(['First follow-up', 'Second follow-up'])->map(
+            fn ($title) => DB::table('student_interventions')->insertGetId([
+                'student_id' => $student,
+                'alert_id' => $alert,
+                'intervention_type' => 'academic_support',
+                'title' => $title,
+                'status' => 'in_progress',
+                'effectiveness' => 'unknown',
+                'created_by' => $user->id,
+                'started_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+        );
+
+        $this->actingAs($user)
+            ->postJson(route('student-interventions.cancel', $interventions->first()))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        $this->assertDatabaseHas('student_alerts', [
+            'id' => $alert,
+            'status' => 'in_progress',
+        ]);
+        $this->assertDatabaseMissing('student_alert_events', [
+            'alert_id' => $alert,
+            'event_type' => 'status_changed',
+            'from_status' => 'in_progress',
+            'to_status' => 'acknowledged',
+        ]);
+    }
+
     private function schoolScope(): array
     {
         $institution = DB::table('institutions')->insertGetId([
