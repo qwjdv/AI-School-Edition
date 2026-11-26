@@ -43,6 +43,7 @@ class StudentAccessService
                 ->where('user_id', $user->id)
                 ->where('institution_id', $institutionId)
                 ->where('branch_id', $branchId)
+                ->where('employment_status', 'active')
                 ->pluck('id');
 
             if ($staffIds->isEmpty()) {
