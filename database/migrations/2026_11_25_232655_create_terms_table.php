@@ -33,7 +33,7 @@ return new class extends Migration
             // منع وجود أكثر من فصل حالي داخل السنة نفسها
             $table->unsignedBigInteger('current_academic_year_key')
                 ->storedAs(
-                    'IF(is_current = 1, academic_year_id, NULL)'
+                    'CASE WHEN is_current = 1 THEN academic_year_id ELSE NULL END'
                 );
 
             $table->timestamps();
