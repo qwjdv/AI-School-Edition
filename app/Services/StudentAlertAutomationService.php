@@ -15,7 +15,7 @@ class StudentAlertAutomationService
     /**
      * Create one traceable inbox alert for a meaningful risk assessment.
      * Reassessments update an existing open alert instead of spamming duplicates.
-     * Recipient assignment is intentionally left to authorized school staff.
+     * Linked guardians receive an in-app notice when the alert is first created.
      */
     public function createFromAssessment(StudentRiskAssessment $assessment): ?StudentAlert
     {
@@ -122,7 +122,6 @@ class StudentAlertAutomationService
             return $alert;
         });
     }
-
 
     /**
      * Notify only guardians explicitly permitted to receive student notifications.
