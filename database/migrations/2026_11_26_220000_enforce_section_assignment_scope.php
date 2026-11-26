@@ -76,8 +76,9 @@ return new class extends Migration
             $table->foreign(['branch_id', 'teacher_id'], 'assignments_branch_teacher_fk')
                 ->references(['branch_id', 'id'])->on('staff')->restrictOnDelete();
 
-            $table->foreign(['institution_id', 'subject_id'], 'assignments_institution_subject_fk')
-                ->references(['institution_id', 'id'])->on('subjects')->restrictOnDelete();
+            // Match the candidate-key column order created in the academic integrity migration.
+            $table->foreign(['subject_id', 'institution_id'], 'assignments_institution_subject_fk')
+                ->references(['id', 'institution_id'])->on('subjects')->restrictOnDelete();
 
             $table->foreign(['institution_id', 'academic_year_id'], 'assignments_institution_year_fk')
                 ->references(['institution_id', 'id'])->on('academic_years')->restrictOnDelete();
