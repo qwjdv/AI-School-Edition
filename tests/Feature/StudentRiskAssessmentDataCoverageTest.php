@@ -258,6 +258,31 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'created_at' => $now, 'updated_at' => $now,
         ]);
 
+        try {
+            DB::table('student_transport_assignments')->insert([
+                'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+                'academic_year_id' => $academicYearId, 'route_id' => $routeId,
+                'start_date' => '2026-09-02', 'status' => 'active',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            self::fail('يجب منع وجود تكليفَي نقل نشطين للتسجيل نفسه.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
+        // Historical inactive assignments remain allowed after the active one is replaced.
+        DB::table('student_transport_assignments')
+            ->where('enrollment_id', $enrollmentId)
+            ->where('status', 'active')
+            ->update(['status' => 'inactive', 'updated_at' => $now]);
+
+        DB::table('student_transport_assignments')->insert([
+            'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+            'academic_year_id' => $academicYearId, 'route_id' => $routeId,
+            'start_date' => '2026-09-02', 'status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+
         $otherRouteId = DB::table('transport_routes')->insertGetId([
             'institution_id' => $institutionId, 'branch_id' => $otherBranchId,
             'name' => 'Other Branch Route', 'code' => 'R-02', 'direction' => 'round_trip',
@@ -290,6 +315,18 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'loan_date' => '2026-10-01', 'due_date' => '2026-10-15',
             'status' => 'borrowed', 'created_at' => $now, 'updated_at' => $now,
         ]);
+
+        try {
+            DB::table('library_loans')->insert([
+                'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+                'academic_year_id' => $academicYearId, 'copy_id' => $copyId,
+                'loan_date' => '2026-10-02', 'due_date' => '2026-10-16',
+                'status' => 'borrowed', 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            self::fail('يجب منع إعارة نسخة الكتاب نفسها مرتين في الوقت نفسه.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
 
         $foreignCopyId = DB::table('library_book_copies')->insertGetId([
             'institution_id' => $institutionId, 'branch_id' => $otherBranchId,
