@@ -39,7 +39,8 @@ class Guardian extends Model
             'guardian_student',
             'guardian_id',
             'student_id'
-        )->withPivot([
+        )->using(GuardianStudent::class)->withPivot([
+                'institution_id',
                 'relationship',
                 'is_primary',
                 'can_receive_notifications',
