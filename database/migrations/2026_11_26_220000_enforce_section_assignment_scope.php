@@ -118,6 +118,27 @@ return new class extends Migration
 
                 if (!$shared || (int) ($shared[0]->aggregate ?? 0) === 0) {
                     DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                } else {
+                    // Move the FK support to a separate index, freeing this FK's name.
+                    $columns = DB::select(
+                        'SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? ORDER BY seq_in_index',
+                        [$tableName, $name]
+                    );
+                    $supportName = substr($name, 0, 40).'_legacy_support';
+                    $support = DB::selectOne(
+                        'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                        [$tableName, $supportName]
+                    );
+
+                    if ((int) $support->aggregate === 0 && $columns) {
+                        $columnList = implode(', ', array_map(
+                            fn ($column) => '`'.str_replace('`', '``', $column->column_name).'`',
+                            $columns
+                        ));
+                        DB::statement("ALTER TABLE `{$tableName}` ADD INDEX `{$supportName}` ({$columnList})");
+                    }
+
+                    DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
                 }
             }
         };
