@@ -1,18 +1,21 @@
 <?php
 
-namespace App\Services;
+namespace App\\Services;
 
-use App\Models\AuditLog;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Request;
+use App\\Models\\AuditLog;
+use App\\Models\\Branch;
+use App\\Models\\User;
+use Illuminate\\Database\\Eloquent\\Model;
+use Illuminate\\Support\\Facades\\Request;
+use InvalidArgumentException;
 
 class AuditLogService
 {
     private const SENSITIVE_KEYS = [
-        'password', 'password_confirmation', 'remember_token',
-        'token', 'access_token', 'refresh_token', 'api_key',
-        'secret', 'authorization',
+        'password', 'password_confirmation', 'password_hash', 'current_password',
+        'new_password', 'remember_token', 'token', 'access_token',
+        'refresh_token', 'api_key', 'secret', 'client_secret',
+        'private_key', 'authorization', 'cookie', 'session',
     ];
 
     /**
@@ -27,6 +30,29 @@ class AuditLogService
         ?int $institutionId = null,
         ?int $branchId = null,
     ): AuditLog {
+        $event = trim($event);
+
+        if (!$subject->exists || $subject->getKey() === null) {
+            throw new InvalidArgumentException('لا يمكن تسجيل حدث تدقيق لسجل لم يتم حفظه.');
+        }
+
+        if ($event === '' || mb_strlen($event) > 80) {
+            throw new InvalidArgumentException('اسم حدث التدقيق مطلوب ويجب ألا يتجاوز 80 حرفاً.');
+        }
+
+        if ($actor !== null && !$actor->exists) {
+            throw new InvalidArgumentException('حساب منفذ العملية غير محفوظ.');
+        }
+
+        if ($branchId !== null) {
+            $branchInstitutionId = Branch::query()->whereKey($branchId)->value('institution_id');
+
+            if ($branchInstitutionId === null || $institutionId === null
+                || (int) $branchInstitutionId !== $institutionId) {
+                throw new InvalidArgumentException('الفرع المحدد لا يتبع المؤسسة المحددة في سجل التدقيق.');
+            }
+        }
+
         return AuditLog::query()->create([
             'institution_id' => $institutionId,
             'branch_id' => $branchId,
@@ -47,7 +73,9 @@ class AuditLogService
         $safe = [];
 
         foreach ($values as $key => $value) {
-            if (in_array(strtolower((string) $key), self::SENSITIVE_KEYS, true)) {
+            $segments = preg_split('/[^a-z0-9]+/i', strtolower((string) $key));
+
+            if (array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []) {
                 continue;
             }
 
