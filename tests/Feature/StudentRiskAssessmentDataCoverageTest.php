@@ -213,6 +213,79 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertTrue(true);
         }
 
+
+        $routeId = DB::table('transport_routes')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $branchId,
+            'name' => 'Main Route', 'code' => 'R-01', 'direction' => 'round_trip',
+            'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $vehicleId = DB::table('transport_vehicles')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $branchId,
+            'plate_number' => 'BUS-01', 'capacity' => 25, 'status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $stopId = DB::table('transport_route_stops')->insertGetId([
+            'route_id' => $routeId, 'branch_id' => $branchId,
+            'name' => 'Main Stop', 'sequence' => 1, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('student_transport_assignments')->insert([
+            'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+            'academic_year_id' => $academicYearId, 'route_id' => $routeId,
+            'vehicle_id' => $vehicleId, 'stop_id' => $stopId,
+            'start_date' => '2026-09-01', 'status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $otherRouteId = DB::table('transport_routes')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $otherBranchId,
+            'name' => 'Other Branch Route', 'code' => 'R-02', 'direction' => 'round_trip',
+            'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        try {
+            DB::table('student_transport_assignments')->insert([
+                'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+                'academic_year_id' => $academicYearId, 'route_id' => $otherRouteId,
+                'start_date' => '2026-09-01', 'status' => 'active',
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+            self::fail('يجب منع ربط تسجيل الطالب بمسار نقل من فرع آخر.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
+        $bookId = DB::table('library_books')->insertGetId([
+            'institution_id' => $institutionId, 'isbn' => 'ISBN-TEST-1',
+            'title' => 'Test Book', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $copyId = DB::table('library_book_copies')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $branchId,
+            'book_id' => $bookId, 'barcode' => 'BC-001', 'status' => 'available',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('library_loans')->insert([
+            'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+            'academic_year_id' => $academicYearId, 'copy_id' => $copyId,
+            'loan_date' => '2026-10-01', 'due_date' => '2026-10-15',
+            'status' => 'borrowed', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $foreignCopyId = DB::table('library_book_copies')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $otherBranchId,
+            'book_id' => $bookId, 'barcode' => 'BC-OTHER', 'status' => 'available',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        try {
+            DB::table('library_loans')->insert([
+                'enrollment_id' => $enrollmentId, 'branch_id' => $branchId,
+                'academic_year_id' => $academicYearId, 'copy_id' => $foreignCopyId,
+                'loan_date' => '2026-10-02', 'due_date' => '2026-10-16',
+                'status' => 'borrowed', 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            self::fail('يجب منع إعارة نسخة كتاب من فرع آخر لتسجيل الطالب.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
         $nextYearId = DB::table('academic_years')->insertGetId([
             'institution_id' => $institutionId,
             'name' => '2027-2028',
