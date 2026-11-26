@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\StudentAlert;
+use App\Models\StudentAlertEvent;
+use App\Models\StudentIntervention;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class StudentInterventionService
+{
+    /**
+     * Create a follow-up action and move its linked alert into progress.
+     * Authorization and institution/branch scoping must be enforced by the caller.
+     */
+    public function create(array $data, int $actorUserId): StudentIntervention
+    {
+        $validated = Validator::make($data, [
+            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'enrollment_id' => ['nullable', 'integer', 'exists:enrollments,id'],
+            'risk_assessment_id' => ['nullable', 'integer', 'exists:student_risk_assessments,id'],
+            'alert_id' => ['nullable', 'integer', 'exists:student_alerts,id'],
+            'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
+            'intervention_type' => ['required', 'in:parent_contact,academic_support,attendance_follow_up,counseling,teacher_meeting,other'],
+            'title' => ['required', 'string', 'max:180'],
+            'description' => ['nullable', 'string'],
+            'planned_at' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date', 'after_or_equal:planned_at'],
+            'next_review_at' => ['nullable', 'date'],
+        ])->validate();
+
+        if (!empty($validated['enrollment_id'])) {
+            $enrollment = \App\Models\Enrollment::findOrFail($validated['enrollment_id']);
+            if ((int) $enrollment->student_id !== (int) $validated['student_id']) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'التسجيل الدراسي لا يعود إلى الطالب المحدد.',
+                ]);
+            }
+        }
+
+        if (!empty($validated['risk_assessment_id'])) {
+            $assessment = \App\Models\StudentRiskAssessment::findOrFail($validated['risk_assessment_id']);
+            if ((int) $assessment->student_id !== (int) $validated['student_id']) {
+                throw ValidationException::withMessages([
+                    'risk_assessment_id' => 'تقييم المخاطر لا يعود إلى الطالب المحدد.',
+                ]);
+            }
+        }
+
+        if (!empty($validated['alert_id'])) {
+            $alert = StudentAlert::findOrFail($validated['alert_id']);
+            if ((int) $alert->student_id !== (int) $validated['student_id']) {
+                throw ValidationException::withMessages([
+                    'alert_id' => 'التنبيه لا يعود إلى الطالب المحدد.',
+                ]);
+            }
+        }
+
+        return DB::transaction(function () use ($validated, $actorUserId) {
+            $intervention = StudentIntervention::create(array_merge($validated, [
+                'created_by' => $actorUserId,
+                'status' => 'planned',
+                'effectiveness' => 'unknown',
+            ]));
+
+            if (!empty($validated['alert_id'])) {
+                $alert = StudentAlert::lockForUpdate()->findOrFail($validated['alert_id']);
+                if (in_array($alert->status, ['new', 'acknowledged'], true)) {
+                    $oldStatus = $alert->status;
+                    $alert->update(['status' => 'in_progress']);
+
+                    StudentAlertEvent::create([
+                        'alert_id' => $alert->id,
+                        'actor_user_id' => $actorUserId,
+                        'event_type' => 'status_changed',
+                        'from_status' => $oldStatus,
+                        'to_status' => 'in_progress',
+                        'note' => 'بدأت متابعة الحالة من خلال خطة تدخل طلابي.',
+                        'metadata' => ['intervention_id' => $intervention->id],
+                        'occurred_at' => now(),
+                    ]);
+                }
+            }
+
+            return $intervention;
+        });
+    }
+
+    /**
+     * Complete an intervention and record its observed outcome.
+     */
+    public function complete(
+        StudentIntervention $intervention,
+        string $outcome,
+        string $effectiveness
+    ): StudentIntervention {
+        $validated = Validator::make([
+            'outcome' => $outcome,
+            'effectiveness' => $effectiveness,
+        ], [
+            'outcome' => ['required', 'string'],
+            'effectiveness' => ['required', 'in:ineffective,partially_effective,effective'],
+        ])->validate();
+
+        return DB::transaction(function () use ($intervention, $validated) {
+            $intervention = StudentIntervention::lockForUpdate()->findOrFail($intervention->id);
+            if ($intervention->status === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'status' => 'لا يمكن إكمال تدخل ملغى.',
+                ]);
+            }
+
+            $intervention->update([
+                'status' => 'completed',
+                'completed_at' => now(),
+                'outcome' => $validated['outcome'],
+                'effectiveness' => $validated['effectiveness'],
+            ]);
+
+            return $intervention->refresh();
+        });
+    }
+}
