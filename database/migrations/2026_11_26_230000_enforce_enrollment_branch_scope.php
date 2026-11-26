@@ -58,7 +58,19 @@ return new class extends Migration
             );
 
             if ((int) $index->aggregate > 0) {
-                DB::statement("ALTER TABLE `enrollments` DROP INDEX `{$indexName}`");
+                $firstColumn = DB::selectOne(
+                    'SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? AND seq_in_index = 1',
+                    ['enrollments', $indexName]
+                );
+
+                $shared = $firstColumn ? DB::select(
+                    'SELECT COUNT(*) AS aggregate FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND table_name = ? AND constraint_name <> ? AND column_name = ? AND referenced_table_name IS NOT NULL',
+                    ['enrollments', $indexName, $firstColumn->column_name]
+                ) : [];
+
+                if (!$shared || (int) ($shared[0]->aggregate ?? 0) === 0) {
+                    DB::statement("ALTER TABLE `enrollments` DROP INDEX `{$indexName}`");
+                }
             }
         }
 
