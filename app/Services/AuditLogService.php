@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Request;
 
 class AuditLogService
@@ -62,6 +61,6 @@ class AuditLogService
             }
         }
 
-        return Arr::only($safe, array_keys($safe));
+        return $safe;
     }
 }
