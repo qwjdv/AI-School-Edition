@@ -32,19 +32,28 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('student_interventions', function (Blueprint $table) {
-            $table->dropForeign('interventions_student_alert_fk');
-            $table->dropForeign('interventions_student_assessment_fk');
-            $table->dropForeign('interventions_student_enrollment_fk');
+        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->dropForeign($columns);
+                return;
+            }
+
+            $table->dropForeign($name);
+        };
+
+        Schema::table('student_interventions', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'interventions_student_alert_fk', ['student_id', 'alert_id']);
+            $dropForeign($table, 'interventions_student_assessment_fk', ['student_id', 'risk_assessment_id']);
+            $dropForeign($table, 'interventions_student_enrollment_fk', ['student_id', 'enrollment_id']);
         });
 
-        Schema::table('student_alerts', function (Blueprint $table) {
-            $table->dropForeign('student_alerts_student_assessment_fk');
-            $table->dropForeign('student_alerts_student_enrollment_fk');
+        Schema::table('student_alerts', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'student_alerts_student_assessment_fk', ['student_id', 'risk_assessment_id']);
+            $dropForeign($table, 'student_alerts_student_enrollment_fk', ['student_id', 'enrollment_id']);
             $table->dropUnique('student_alerts_student_id_unique');
         });
 
-        Schema::table('student_risk_assessments', function (Blueprint $table) {
+        Schema::table('student_risk_assessments', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('risk_assessments_student_id_unique');
         });
     }
