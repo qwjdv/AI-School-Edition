@@ -32,7 +32,6 @@ class AssessAllStudentRisks extends Command
 
         Enrollment::query()
             ->whereHas('academicYear', fn ($query) => $query->where('is_current', true))
-            ->with('student:id,full_name')
             ->chunkById(100, function ($enrollments) use ($assessmentService, $asOf, &$total, &$assessed, &$failed) {
                 foreach ($enrollments as $enrollment) {
                     $total++;
