@@ -118,20 +118,6 @@ return new class extends Migration
 
                 if (!$shared || (int) ($shared[0]->aggregate ?? 0) === 0) {
                     DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
-                } else {
-                    // Keep the legacy FK's supporting index, but free the new FK name
-                    // so the migration can be applied again after rollback.
-                    $supportName = substr($name, 0, 48).'_support_idx';
-                    $support = DB::selectOne(
-                        'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
-                        [$tableName, $supportName]
-                    );
-
-                    if ((int) $support->aggregate === 0) {
-                        DB::statement("ALTER TABLE `{$tableName}` RENAME INDEX `{$name}` TO `{$supportName}`");
-                    } else {
-                        DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
-                    }
                 }
             }
         };
