@@ -15,7 +15,7 @@ class StudentRiskAssessmentService
     /**
      * Explainable baseline rules. This is not a trained machine-learning model.
      */
-    public const MODEL_VERSION = 'baseline-rules-1.0';
+    public const MODEL_VERSION = 'baseline-rules-1.1';
 
     public function assess(Enrollment $enrollment, ?CarbonInterface $asOf = null): StudentRiskAssessment
     {
@@ -42,8 +42,29 @@ class StudentRiskAssessmentService
             ->filter(fn ($grade) => $grade->exam && (float) $grade->exam->total_marks > 0)
             ->sortBy(fn ($grade) => $grade->exam->exam_date?->format('Y-m-d') ?? '');
 
+        $behaviorRecords = $enrollment->behaviorRecords()
+            ->whereBetween('observed_at', [$start, $end->copy()->endOfDay()])
+            ->whereIn('category', ['conduct_concern', 'peer_interaction'])
+            ->whereIn('severity', ['moderate', 'high'])
+            ->get(['category', 'severity']);
+
+        $behaviorCount = $behaviorRecords->count();
+        $behaviorPoints = min(20, ($behaviorRecords->where('severity', 'moderate')->count() * 4)
+            + ($behaviorRecords->where('severity', 'high')->count() * 8));
+
         $indicators = [];
-        $score = 0;
+        $score = $behaviorPoints;
+
+        if ($behaviorCount > 0) {
+            $indicators[] = [
+                'key' => 'behavior_concerns',
+                'label' => 'ملاحظات سلوكية تحتاج متابعة',
+                'value' => $behaviorCount,
+                'unit' => 'records',
+                'points' => $behaviorPoints,
+                'evidence_count' => $behaviorCount,
+            ];
+        }
 
         // Excused absences are excluded from the denominator because they are not unexcused attendance failures.
         $attendance = $attendance->whereIn('status', ['present', 'absent', 'late'])->values();
@@ -130,7 +151,7 @@ class StudentRiskAssessmentService
         }
 
         $score = min(100, max(0, $score));
-        $evidenceCount = $attendanceCount + $percentages->count();
+        $evidenceCount = $attendanceCount + $percentages->count() + $behaviorCount;
         $riskLevel = $evidenceCount === 0
             ? 'insufficient_data'
             : match (true) {
@@ -139,7 +160,7 @@ class StudentRiskAssessmentService
                 $score >= 25 => 'moderate',
                 default => 'low',
             };
-        $confidence = min(95, round(($attendanceCount / 10 * 50) + ($percentages->count() / 4 * 45), 2));
+        $confidence = min(95, round(($attendanceCount / 10 * 45) + ($percentages->count() / 4 * 40) + min(15, $behaviorCount * 3), 2));
         if ($evidenceCount === 0) {
             $confidence = 0;
         }
@@ -153,8 +174,8 @@ class StudentRiskAssessmentService
             throw new InvalidArgumentException('مؤشر اكتمال البيانات يجب أن يكون بين 0 و100.');
         }
 
-        $recommendations = $this->recommendations($absenceRate, $lateRate, $averageGrade, $trend);
-        $explanation = $this->buildExplanation($score, $riskLevel, $absenceRate, $lateRate, $averageGrade, $trend, $evidenceCount);
+        $recommendations = $this->recommendations($absenceRate, $lateRate, $averageGrade, $trend, $behaviorCount);
+        $explanation = $this->buildExplanation($score, $riskLevel, $absenceRate, $lateRate, $averageGrade, $trend, $evidenceCount, $behaviorCount);
 
         return DB::transaction(function () use (
             $enrollment,
@@ -200,7 +221,7 @@ class StudentRiskAssessmentService
         return (float) $recent->avg() - (float) $previous->avg();
     }
 
-    private function recommendations(?float $absenceRate, ?float $lateRate, ?float $averageGrade, ?float $trend): array
+    private function recommendations(?float $absenceRate, ?float $lateRate, ?float $averageGrade, ?float $trend, int $behaviorCount): array
     {
         $actions = [];
 
@@ -224,6 +245,10 @@ class StudentRiskAssessmentService
             $actions[] = 'مراجعة التراجع في نتائج الاختبارات ومتابعة الطالب أسبوعياً.';
         }
 
+        if ($behaviorCount > 0) {
+            $actions[] = 'مراجعة الملاحظات السلوكية مع الطالب وولي الأمر ووضع خطة دعم تربوية مناسبة.';
+        }
+
         if ($actions === []) {
             $actions[] = 'الاستمرار في متابعة الحضور والدرجات وإعادة التقييم بصورة دورية.';
         }
@@ -238,7 +263,8 @@ class StudentRiskAssessmentService
         ?float $lateRate,
         ?float $averageGrade,
         ?float $trend,
-        int $evidenceCount
+        int $evidenceCount,
+        int $behaviorCount
     ): string {
         $parts = [
             'التقييم ناتج عن قواعد أولية قابلة للتفسير، وليس تنبؤاً صادراً عن نموذج تعلم آلي مدرّب.',
@@ -260,6 +286,10 @@ class StudentRiskAssessmentService
 
         if ($trend !== null) {
             $parts[] = 'التغير في متوسط آخر ثلاث نتائج مقارنة بالنتائج السابقة: ' . round($trend, 1) . ' نقطة مئوية.';
+        }
+
+        if ($behaviorCount > 0) {
+            $parts[] = 'عدد الملاحظات السلوكية المتوسطة أو المرتفعة خلال فترة التقييم: ' . $behaviorCount . '.';
         }
 
         $parts[] = 'عدد السجلات المستخدمة: ' . $evidenceCount . '.';
