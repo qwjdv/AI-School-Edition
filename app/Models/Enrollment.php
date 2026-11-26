@@ -63,4 +63,9 @@ class Enrollment extends Model
     {
         return $this->hasMany(StudentAlert::class);
     }
+
+    public function interventions(): HasMany
+    {
+        return $this->hasMany(StudentIntervention::class);
+    }
 }
