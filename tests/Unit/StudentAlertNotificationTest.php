@@ -34,7 +34,7 @@ class StudentAlertNotificationTest extends TestCase
             'severity' => 'urgent',
             'status' => 'new',
             'audience' => 'guardian',
-            'detected_at' => '2026-11-26T08:00:00+00:00',
+            'detected_at' => Carbon::parse('2026-11-26 08:00:00')->toISOString(),
         ], $notification->toDatabase(new \\stdClass()));
     }
 }
