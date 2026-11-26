@@ -69,6 +69,13 @@ class StudentAccessService
             if ($staffIds->isNotEmpty()) {
                 $assigned = $student->enrollments()
                     ->where('status', 'active')
+                    ->whereExists(function ($years) {
+                        $years->selectRaw('1')
+                            ->from('academic_years')
+                            ->whereColumn('academic_years.id', 'enrollments.academic_year_id')
+                            ->where('academic_years.is_current', true)
+                            ->where('academic_years.status', 'active');
+                    })
                     ->whereExists(function ($query) use ($staffIds) {
                         $query->selectRaw('1')
                             ->from('teaching_assignments')
