@@ -19,7 +19,7 @@ class AcademicIntegrityService
      * Validate exam data against its related academic entities.
      * Call before creating or updating an exam.
      */
-    public function validateExam(array $data, ?Exam $exam = null): array
+    public function validateExam(array $data): array
     {
         $validated = Validator::make($data, [
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
@@ -43,7 +43,7 @@ class AcademicIntegrityService
             $errors['academic_year_id'] = 'السنة الدراسية للاختبار لا تطابق سنة الشعبة.';
         }
         if ((int) $section->branch?->institution_id !== (int) $validated['institution_id']
-            || (int) $year->institution_id !== (int) $validated['institution_id']
+            || (int) $section->schoolClass?->institution_id !== (int) $validated['institution_id']\n            || (int) $year->institution_id !== (int) $validated['institution_id']
             || (int) $subject->institution_id !== (int) $validated['institution_id']) {
             $errors['institution_id'] = 'الشعبة والسنة والمادة يجب أن تتبع المؤسسة نفسها.';
         }
@@ -69,7 +69,7 @@ class AcademicIntegrityService
     /**
      * Validate a grade against the exam and the student's active enrollment.
      */
-    public function validateGrade(array $data, ?Grade $grade = null): array
+    public function validateGrade(array $data): array
     {
         $validated = Validator::make($data, [
             'exam_id' => ['required', 'integer', 'exists:exams,id'],
@@ -188,6 +188,18 @@ class AcademicIntegrityService
             $errors['teaching_assignment_id'] = 'تكليف التدريس لا يتبع السنة الدراسية للشعبة.';
         }
 
+        $academicYear = $assignment->academicYear;
+        if ($academicYear) {
+            if (!empty($validated['effective_from'])
+                && $validated['effective_from'] < $academicYear->start_date->format('Y-m-d')) {
+                $errors['effective_from'] = 'بداية صلاحية الجدول تسبق بداية السنة الدراسية.';
+            }
+            if (!empty($validated['effective_until'])
+                && $validated['effective_until'] > $academicYear->end_date->format('Y-m-d')) {
+                $errors['effective_until'] = 'نهاية صلاحية الجدول تتجاوز نهاية السنة الدراسية.';
+            }
+        }
+
         if (($validated['is_active'] ?? true) && $errors === []) {
             $query = TimetableEntry::query()
                 ->where('is_active', true)
@@ -213,7 +225,7 @@ class AcademicIntegrityService
                 $query->where('id', '!=', $entry->getKey());
             }
 
-            $conflicts = (clone $query)->with('teachingAssignment')->get();
+            $conflicts = (clone $query)->with(['teachingAssignment', 'section'])->get();
             foreach ($conflicts as $conflict) {
                 if ((int) $conflict->section_id === (int) $section->id) {
                     $errors['section_id'] = 'يوجد درس آخر متداخل زمنياً للشعبة نفسها.';
