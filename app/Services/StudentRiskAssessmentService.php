@@ -7,6 +7,7 @@ use App\Models\StudentRiskAssessment;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class StudentRiskAssessmentService
@@ -136,24 +137,36 @@ class StudentRiskAssessmentService
         $recommendations = $this->recommendations($absenceRate, $lateRate, $averageGrade, $trend);
         $explanation = $this->buildExplanation($score, $riskLevel, $absenceRate, $lateRate, $averageGrade, $trend, $evidenceCount);
 
-        $assessment = StudentRiskAssessment::create([
-            'student_id' => $enrollment->student_id,
-            'enrollment_id' => $enrollment->id,
-            'risk_level' => $riskLevel,
-            'risk_score' => $score,
-            'confidence_score' => $confidence,
-            'period_start' => $start->toDateString(),
-            'period_end' => $end->toDateString(),
-            'indicators' => $indicators,
-            'explanation' => $explanation,
-            'recommended_actions' => $recommendations,
-            'model_version' => self::MODEL_VERSION,
-            'assessed_at' => $end->copy()->endOfDay(),
-        ]);
+        return DB::transaction(function () use (
+            $enrollment,
+            $riskLevel,
+            $score,
+            $confidence,
+            $start,
+            $end,
+            $indicators,
+            $explanation,
+            $recommendations
+        ) {
+            $assessment = StudentRiskAssessment::create([
+                'student_id' => $enrollment->student_id,
+                'enrollment_id' => $enrollment->id,
+                'risk_level' => $riskLevel,
+                'risk_score' => $score,
+                'confidence_score' => $confidence,
+                'period_start' => $start->toDateString(),
+                'period_end' => $end->toDateString(),
+                'indicators' => $indicators,
+                'explanation' => $explanation,
+                'recommended_actions' => $recommendations,
+                'model_version' => self::MODEL_VERSION,
+                'assessed_at' => $end->copy()->endOfDay(),
+            ]);
 
-        app(StudentAlertAutomationService::class)->createFromAssessment($assessment);
+            app(StudentAlertAutomationService::class)->createFromAssessment($assessment);
 
-        return $assessment;
+            return $assessment;
+        });
     }
 
     private function calculateGradeTrend(Collection $percentages): ?float
