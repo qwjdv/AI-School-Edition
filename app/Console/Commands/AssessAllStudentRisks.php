@@ -5,6 +5,8 @@ namespace App\Console\Commands;
 use App\Models\Enrollment;
 use App\Services\StudentRiskAssessmentService;
 use Carbon\Carbon;
+use DateTimeImmutable;
+use InvalidArgumentException;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -17,11 +19,26 @@ class AssessAllStudentRisks extends Command
     public function handle(StudentRiskAssessmentService $assessmentService): int
     {
         try {
-            $asOf = $this->option('date')
-                ? Carbon::createFromFormat('Y-m-d', $this->option('date'))->startOfDay()
-                : now()->startOfDay();
+            $dateOption = $this->option('date');
+
+            if ($dateOption !== null) {
+                $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $dateOption);
+                $dateErrors = DateTimeImmutable::getLastErrors();
+
+                if (
+                    $parsedDate === false ||
+                    $parsedDate->format('Y-m-d') !== $dateOption ||
+                    ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))
+                ) {
+                    throw new InvalidArgumentException('Invalid assessment date.');
+                }
+
+                $asOf = Carbon::instance($parsedDate)->startOfDay();
+            } else {
+                $asOf = now()->startOfDay();
+            }
         } catch (Throwable) {
-            $this->error('صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD.');
+            $this->error('التاريخ غير صحيح. استخدم تاريخاً صالحاً بالصيغة YYYY-MM-DD.');
 
             return self::INVALID;
         }
@@ -31,7 +48,10 @@ class AssessAllStudentRisks extends Command
         $failed = 0;
 
         Enrollment::query()
-            ->whereHas('academicYear', fn ($query) => $query->where('is_current', true))
+            ->where('status', 'active')
+            ->whereHas('academicYear', fn ($query) => $query
+                ->where('is_current', true)
+                ->where('status', 'active'))
             ->chunkById(100, function ($enrollments) use ($assessmentService, $asOf, &$total, &$assessed, &$failed) {
                 foreach ($enrollments as $enrollment) {
                     $total++;
