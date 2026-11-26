@@ -109,4 +109,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudentIntervention::class, 'created_by');
     }
+
+    public function studentAlertEvents(): HasMany
+    {
+        return $this->hasMany(StudentAlertEvent::class, 'actor_user_id');
+    }
 }
