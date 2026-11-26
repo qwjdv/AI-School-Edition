@@ -15,6 +15,16 @@ class TeachingAssignment extends Model
         'academic_year_id',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $assignment): void {
+            $section = Section::query()->findOrFail($assignment->section_id);
+
+            $assignment->institution_id = $section->institution_id;
+            $assignment->branch_id = $section->branch_id;
+        });
+    }
+
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'teacher_id');
