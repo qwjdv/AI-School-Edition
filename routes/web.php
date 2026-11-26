@@ -1,10 +1,27 @@
 <?php
 
 use App\Http\Controllers\StudentAlertController;
+use App\Http\Controllers\StudentInterventionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/students/{student}/interventions', [StudentInterventionController::class, 'index'])
+        ->name('students.interventions.index');
+    Route::post('/students/{student}/interventions', [StudentInterventionController::class, 'store'])
+        ->name('students.interventions.store');
+
+    Route::get('/student-interventions/{intervention}', [StudentInterventionController::class, 'show'])
+        ->name('student-interventions.show');
+    Route::post('/student-interventions/{intervention}/start', [StudentInterventionController::class, 'start'])
+        ->name('student-interventions.start');
+    Route::post('/student-interventions/{intervention}/complete', [StudentInterventionController::class, 'complete'])
+        ->name('student-interventions.complete');
+    Route::post('/student-interventions/{intervention}/cancel', [StudentInterventionController::class, 'cancel'])
+        ->name('student-interventions.cancel');
 });
 
 Route::middleware('auth')->prefix('student-alerts')->name('student-alerts.')->group(function () {
