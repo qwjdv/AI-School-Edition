@@ -1,9 +1,11 @@
 <?php
 
-namespace App\Models;
+namespace App\\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\\Database\\Eloquent\\Model;
+use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Validation\\ValidationException;
 
 class StudentTransportAssignment extends Model
 {
@@ -12,6 +14,18 @@ class StudentTransportAssignment extends Model
     protected function casts(): array
     {
         return ['start_date' => 'date', 'end_date' => 'date'];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $assignment): void {
+            if ($assignment->start_date && $assignment->end_date
+                && Carbon::parse($assignment->end_date)->lt(Carbon::parse($assignment->start_date))) {
+                throw ValidationException::withMessages([
+                    'end_date' => 'تاريخ انتهاء النقل يجب ألا يسبق تاريخ البداية.',
+                ]);
+            }
+        });
     }
 
     public function enrollment(): BelongsTo { return $this->belongsTo(Enrollment::class); }
