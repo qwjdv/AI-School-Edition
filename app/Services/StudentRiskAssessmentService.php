@@ -44,6 +44,8 @@ class StudentRiskAssessmentService
         $indicators = [];
         $score = 0;
 
+        // Excused absences are excluded from the denominator because they are not unexcused attendance failures.
+        $attendance = $attendance->whereIn('status', ['present', 'absent', 'late'])->values();
         $attendanceCount = $attendance->count();
         $absenceRate = $attendanceCount > 0
             ? ($attendance->where('status', 'absent')->count() / $attendanceCount) * 100
