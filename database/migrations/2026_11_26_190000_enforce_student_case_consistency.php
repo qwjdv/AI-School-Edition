@@ -32,24 +32,33 @@ return new class extends Migration
 
     public function down(): void
     {
-        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+        $dropForeign = function (Blueprint $table, string $tableName, string $name, array $columns): void {
             if (Schema::getConnection()->getDriverName() === 'sqlite') {
                 $table->dropForeign($columns);
                 return;
             }
 
             $table->dropForeign($name);
+
+            $index = DB::selectOne(
+                'SELECT COUNT(*) AS aggregate FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                [$tableName, $name]
+            );
+
+            if ((int) $index->aggregate > 0) {
+                DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+            }
         };
 
         Schema::table('student_interventions', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'interventions_student_alert_fk', ['student_id', 'alert_id']);
-            $dropForeign($table, 'interventions_student_assessment_fk', ['student_id', 'risk_assessment_id']);
-            $dropForeign($table, 'interventions_student_enrollment_fk', ['student_id', 'enrollment_id']);
+            $dropForeign($table, 'student_interventions', 'interventions_student_alert_fk', ['student_id', 'alert_id']);
+            $dropForeign($table, 'student_interventions', 'interventions_student_assessment_fk', ['student_id', 'risk_assessment_id']);
+            $dropForeign($table, 'student_interventions', 'interventions_student_enrollment_fk', ['student_id', 'enrollment_id']);
         });
 
         Schema::table('student_alerts', function (Blueprint $table) use ($dropForeign) {
-            $dropForeign($table, 'student_alerts_student_assessment_fk', ['student_id', 'risk_assessment_id']);
-            $dropForeign($table, 'student_alerts_student_enrollment_fk', ['student_id', 'enrollment_id']);
+            $dropForeign($table, 'student_alerts', 'student_alerts_student_assessment_fk', ['student_id', 'risk_assessment_id']);
+            $dropForeign($table, 'student_alerts', 'student_alerts_student_enrollment_fk', ['student_id', 'enrollment_id']);
             $table->dropUnique('student_alerts_student_id_unique');
         });
 
