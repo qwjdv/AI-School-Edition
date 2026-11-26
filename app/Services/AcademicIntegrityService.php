@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AcademicYear;
+use App\Models\Enrollment;
+use App\Models\Exam;
+use App\Models\Grade;
+use App\Models\Section;
+use App\Models\TeachingAssignment;
+use App\Models\Term;
+use App\Models\TimetableEntry;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class AcademicIntegrityService
+{
+    /**
+     * Validate exam data against its related academic entities.
+     * Call before creating or updating an exam.
+     */
+    public function validateExam(array $data, ?Exam $exam = null): array
+    {
+        $validated = Validator::make($data, [
+            'institution_id' => ['required', 'integer', 'exists:institutions,id'],
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'term_id' => ['required', 'integer', 'exists:terms,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'exam_date' => ['required', 'date'],
+            'total_marks' => ['required', 'numeric', 'gt:0'],
+            'passing_marks' => ['required', 'numeric', 'gte:0', 'lte:total_marks'],
+        ])->validate();
+
+        $section = Section::with(['branch', 'schoolClass', 'academicYear'])->findOrFail($validated['section_id']);
+        $year = AcademicYear::findOrFail($validated['academic_year_id']);
+        $term = Term::findOrFail($validated['term_id']);
+        $subject = \App\Models\Subject::findOrFail($validated['subject_id']);
+
+        $errors = [];
+        if ((int) $section->academic_year_id !== (int) $year->id) {
+            $errors['academic_year_id'] = 'السنة الدراسية للاختبار لا تطابق سنة الشعبة.';
+        }
+        if ((int) $section->branch?->institution_id !== (int) $validated['institution_id']
+            || (int) $year->institution_id !== (int) $validated['institution_id']
+            || (int) $subject->institution_id !== (int) $validated['institution_id']) {
+            $errors['institution_id'] = 'الشعبة والسنة والمادة يجب أن تتبع المؤسسة نفسها.';
+        }
+        if ((int) $term->academic_year_id !== (int) $year->id) {
+            $errors['term_id'] = 'الفصل الدراسي المحدد لا يتبع السنة الدراسية المختارة.';
+        }
+
+        $date = date('Y-m-d', strtotime($validated['exam_date']));
+        if ($date < $year->start_date->format('Y-m-d') || $date > $year->end_date->format('Y-m-d')) {
+            $errors['exam_date'] = 'تاريخ الاختبار يجب أن يقع داخل حدود السنة الدراسية.';
+        }
+        if ($date < $term->start_date->format('Y-m-d') || $date > $term->end_date->format('Y-m-d')) {
+            $errors['exam_date'] = 'تاريخ الاختبار يجب أن يقع داخل حدود الفصل الدراسي.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Validate a grade against the exam and the student's active enrollment.
+     */
+    public function validateGrade(array $data, ?Grade $grade = null): array
+    {
+        $validated = Validator::make($data, [
+            'exam_id' => ['required', 'integer', 'exists:exams,id'],
+            'enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'marks_obtained' => ['required', 'numeric', 'gte:0'],
+        ])->validate();
+
+        $exam = Exam::with('section')->findOrFail($validated['exam_id']);
+        $enrollment = Enrollment::with('section')->findOrFail($validated['enrollment_id']);
+        $errors = [];
+
+        if ((float) $validated['marks_obtained'] > (float) $exam->total_marks) {
+            $errors['marks_obtained'] = 'الدرجة المدخلة لا يمكن أن تتجاوز الدرجة النهائية للاختبار.';
+        }
+        if ((int) $enrollment->section_id !== (int) $exam->section_id) {
+            $errors['enrollment_id'] = 'لا يمكن رصد درجة لطالب غير مسجل في شعبة الاختبار.';
+        }
+        if ((int) $enrollment->academic_year_id !== (int) $exam->academic_year_id) {
+            $errors['enrollment_id'] = 'تسجيل الطالب لا يتبع السنة الدراسية للاختبار.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $validated;
+    }
+
+    public function validateAcademicYear(array $data): array
+    {
+        $validated = Validator::make($data, [
+            'institution_id' => ['required', 'integer', 'exists:institutions,id'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        ])->validate();
+
+        return $validated;
+    }
+
+    public function validateTerm(array $data): array
+    {
+        $validated = Validator::make($data, [
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        ])->validate();
+
+        $year = AcademicYear::findOrFail($validated['academic_year_id']);
+        $start = date('Y-m-d', strtotime($validated['start_date']));
+        $end = date('Y-m-d', strtotime($validated['end_date']));
+        if ($start < $year->start_date->format('Y-m-d') || $end > $year->end_date->format('Y-m-d')) {
+            throw ValidationException::withMessages([
+                'start_date' => 'يجب أن يقع الفصل الدراسي بالكامل داخل حدود السنة الدراسية.',
+            ]);
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Validate timetable consistency and prevent overlapping active sessions.
+     * The caller should run this inside the same database transaction as the save.
+     */
+    public function validateTimetableEntry(array $data, ?TimetableEntry $entry = null): array
+    {
+        $validated = Validator::make($data, [
+            'teaching_assignment_id' => ['required', 'integer', 'exists:teaching_assignments,id'],
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'day_of_week' => ['required', 'integer', 'between:0,6'],
+            'starts_at' => ['required', 'date_format:H:i'],
+            'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
+            'room' => ['nullable', 'string', 'max:100'],
+            'effective_from' => ['nullable', 'date'],
+            'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
+            'is_active' => ['sometimes', 'boolean'],
+        ])->validate();
+
+        $assignment = TeachingAssignment::with(['section', 'academicYear'])->findOrFail($validated['teaching_assignment_id']);
+        $section = Section::with('branch')->findOrFail($validated['section_id']);
+        $errors = [];
+
+        if ((int) $assignment->section_id !== (int) $section->id) {
+            $errors['section_id'] = 'الشعبة المحددة لا تطابق الشعبة الموجودة في تكليف التدريس.';
+        }
+        if ((int) $assignment->academic_year_id !== (int) $section->academic_year_id) {
+            $errors['teaching_assignment_id'] = 'تكليف التدريس لا يتبع السنة الدراسية للشعبة.';
+        }
+
+        if (($validated['is_active'] ?? true) && $errors === []) {
+            $query = TimetableEntry::query()
+                ->where('is_active', true)
+                ->where('day_of_week', $validated['day_of_week'])
+                ->where('starts_at', '<', $validated['ends_at'])
+                ->where('ends_at', '>', $validated['starts_at'])
+                ->where(function ($q) use ($validated) {
+                    if (!empty($validated['effective_until'])) {
+                        $q->whereNull('effective_from')->orWhere('effective_from', '<=', $validated['effective_until']);
+                    }
+                })
+                ->where(function ($q) use ($validated) {
+                    if (!empty($validated['effective_from'])) {
+                        $q->whereNull('effective_until')->orWhere('effective_until', '>=', $validated['effective_from']);
+                    }
+                });
+
+            if ($entry) {
+                $query->whereKeyNot($entry->getKey());
+            }
+
+            $conflicts = (clone $query)->with('teachingAssignment')->get();
+            foreach ($conflicts as $conflict) {
+                if ((int) $conflict->section_id === (int) $section->id) {
+                    $errors['section_id'] = 'يوجد درس آخر متداخل زمنياً للشعبة نفسها.';
+                    break;
+                }
+
+                $otherTeacherId = $conflict->teachingAssignment?->teacher_id;
+                if ($otherTeacherId !== null && (int) $otherTeacherId === (int) $assignment->teacher_id) {
+                    $errors['teaching_assignment_id'] = 'يوجد تكليف آخر للمعلم نفسه في وقت متداخل.';
+                    break;
+                }
+
+                if (!empty($validated['room']) && $conflict->room === $validated['room']) {
+                    $otherBranchId = $conflict->section?->branch_id;
+                    if ((int) $otherBranchId === (int) $section->branch_id) {
+                        $errors['room'] = 'القاعـة مستخدمة في درس آخر خلال الوقت نفسه.';
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $validated;
+    }
+}
