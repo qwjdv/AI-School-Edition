@@ -248,7 +248,13 @@ class StudentInterventionService
 
             if ($intervention->alert_id) {
                 $alert = StudentAlert::query()->lockForUpdate()->findOrFail($intervention->alert_id);
-                if ($alert->status === 'in_progress') {
+                $hasOtherActiveInterventions = StudentIntervention::query()
+                    ->where('alert_id', $alert->id)
+                    ->whereKeyNot($intervention->id)
+                    ->whereIn('status', ['planned', 'in_progress'])
+                    ->exists();
+
+                if ($alert->status === 'in_progress' && !$hasOtherActiveInterventions) {
                     $alert->update(['status' => 'acknowledged']);
                     StudentAlertEvent::create([
                         'alert_id' => $alert->id,
