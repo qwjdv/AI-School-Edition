@@ -79,4 +79,9 @@ class StudentAlert extends Model
     {
         return $this->hasMany(StudentIntervention::class, 'alert_id');
     }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(StudentAlertEvent::class, 'alert_id')->orderBy('occurred_at');
+    }
 }
