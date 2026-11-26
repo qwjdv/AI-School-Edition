@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Exam;
 use App\Models\Grade;
 use App\Services\StudentRiskAssessmentService;
+use App\Services\StudentInterventionService;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -136,6 +138,26 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
             'category' => 'missing_assessment',
+        ]);
+
+        // The linked enrollment must be inferred from the alert when omitted.
+        $alertId = DB::table('student_alerts')
+            ->where('enrollment_id', $enrollmentId)
+            ->where('category', 'missing_assessment')
+            ->value('id');
+        $actor = User::factory()->create();
+
+        app(StudentInterventionService::class)->create([
+            'student_id' => $studentId,
+            'alert_id' => $alertId,
+            'intervention_type' => 'academic_support',
+            'title' => 'Academic follow-up',
+        ], $actor->id);
+
+        self::assertDatabaseHas('student_interventions', [
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'alert_id' => $alertId,
         ]);
 
         DB::table('attendance_records')->insert([
