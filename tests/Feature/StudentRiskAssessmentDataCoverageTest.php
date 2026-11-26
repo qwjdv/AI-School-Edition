@@ -363,6 +363,18 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertSame($sectionId, (int) $grade->section_id);
         self::assertSame($academicYearId, (int) $grade->academic_year_id);
 
+        $grade->marks_obtained = 101;
+        try {
+            $grade->save();
+            self::fail('يجب رفض تحديث درجة تتجاوز الدرجة النهائية للاختبار.');
+        } catch (ValidationException) {
+            self::assertSame('75.00', $grade->fresh()->marks_obtained);
+        }
+
+        $grade->marks_obtained = 80;
+        $grade->save();
+        self::assertSame('80.00', $grade->fresh()->marks_obtained);
+
         $teacherId = DB::table('staff')->insertGetId([
             'institution_id' => $institutionId, 'branch_id' => $branchId,
             'job_title' => 'Teacher', 'employment_status' => 'active',
