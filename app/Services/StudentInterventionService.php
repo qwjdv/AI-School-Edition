@@ -219,6 +219,23 @@ class StudentInterventionService
             $this->recordAudit($intervention, $actorUserId, 'student_intervention.cancelled',
                 ['status' => $oldStatus], ['status' => 'cancelled']);
 
+            if ($intervention->alert_id) {
+                $alert = StudentAlert::query()->lockForUpdate()->findOrFail($intervention->alert_id);
+                if ($alert->status === 'in_progress') {
+                    $alert->update(['status' => 'acknowledged']);
+                    StudentAlertEvent::create([
+                        'alert_id' => $alert->id,
+                        'actor_user_id' => $actorUserId,
+                        'event_type' => 'status_changed',
+                        'from_status' => 'in_progress',
+                        'to_status' => 'acknowledged',
+                        'note' => 'أُلغي التدخل؛ أعيد التنبيه إلى قائمة المتابعة لاستكمال المعالجة.',
+                        'metadata' => ['intervention_id' => $intervention->id],
+                        'occurred_at' => now(),
+                    ]);
+                }
+            }
+
             return $intervention->refresh();
         });
     }
