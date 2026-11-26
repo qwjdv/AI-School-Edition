@@ -37,7 +37,7 @@ return new class extends Migration
             $table->foreign(['institution_id', 'branch_id'], 'sections_institution_branch_fk')
                 ->references(['institution_id', 'id'])->on('branches')->restrictOnDelete();
 
-            $table->foreign(['institution_id', 'class_id'], 'sections_institution_class_fk')
+            $table->foreign(['institution_id', 'class_id'], 'sections_institution_class_scope_fk')
                 ->references(['institution_id', 'id'])->on('classes')->restrictOnDelete();
 
             $table->foreign(['institution_id', 'academic_year_id'], 'sections_institution_year_fk')
@@ -133,7 +133,7 @@ return new class extends Migration
 
         Schema::table('sections', function (Blueprint $table) use ($dropForeign) {
             $dropForeign($table, 'sections', 'sections_institution_year_fk', ['institution_id', 'academic_year_id']);
-            $dropForeign($table, 'sections', 'sections_institution_class_fk', ['institution_id', 'class_id']);
+            $dropForeign($table, 'sections', 'sections_institution_class_scope_fk', ['institution_id', 'class_id']);
             $dropForeign($table, 'sections', 'sections_institution_branch_fk', ['institution_id', 'branch_id']);
             $table->dropColumn('institution_id');
             $table->dropUnique('sections_id_branch_unique');
