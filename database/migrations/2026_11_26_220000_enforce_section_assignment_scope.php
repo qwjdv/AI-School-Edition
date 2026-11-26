@@ -48,6 +48,10 @@ return new class extends Migration
                 ->references(['institution_id', 'id'])->on('academic_years')->restrictOnDelete();
         });
 
+        Schema::table('sections', function (Blueprint $table) {
+            $table->unique(['id', 'branch_id'], 'sections_id_branch_unique');
+        });
+
         Schema::table('teaching_assignments', function (Blueprint $table) {
             $table->unsignedBigInteger('institution_id')->nullable()->after('id');
             $table->unsignedBigInteger('branch_id')->nullable()->after('institution_id');
@@ -103,6 +107,7 @@ return new class extends Migration
             $table->dropForeign('sections_institution_class_fk');
             $table->dropForeign('sections_institution_branch_fk');
             $table->dropColumn('institution_id');
+            $table->dropUnique('sections_id_branch_unique');
         });
 
         Schema::table('academic_years', function (Blueprint $table) {
