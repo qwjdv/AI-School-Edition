@@ -341,5 +341,32 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertSame($sectionId, (int) $grade->section_id);
         self::assertSame($academicYearId, (int) $grade->academic_year_id);
 
+        $teacherId = DB::table('staff')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $branchId,
+            'job_title' => 'Teacher', 'employment_status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $assignmentId = DB::table('teaching_assignments')->insertGetId([
+            'institution_id' => $institutionId, 'branch_id' => $branchId,
+            'teacher_id' => $teacherId, 'subject_id' => $subjectId,
+            'section_id' => $sectionId, 'academic_year_id' => $academicYearId,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('timetable_entries')->insert([
+            'teaching_assignment_id' => $assignmentId, 'section_id' => $sectionId,
+            'day_of_week' => 1, 'starts_at' => '08:00:00', 'ends_at' => '08:45:00',
+            'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        try {
+            DB::table('timetable_entries')->insert([
+                'teaching_assignment_id' => $assignmentId, 'section_id' => $nextSectionId,
+                'day_of_week' => 1, 'starts_at' => '09:00:00', 'ends_at' => '09:45:00',
+                'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            self::fail('يجب منع ربط جدول الحصة بتكليف تدريس لشعبة مختلفة.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
     }
 }
