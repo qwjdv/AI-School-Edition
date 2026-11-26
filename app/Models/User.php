@@ -35,6 +35,46 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    // التحقق من امتلاك صلاحية ضمن النطاق المطلوب
+    public function hasPermission(
+        string $permissionSlug,
+        ?int $institutionId = null,
+        ?int $branchId = null
+    ): bool {
+        return $this->roles()
+            ->where('roles.is_active', true)
+            ->whereHas('permissions', function ($query) use ($permissionSlug) {
+                $query->where('permissions.slug', $permissionSlug);
+            })
+            ->where(function ($query) use ($institutionId, $branchId) {
+                // صلاحيات المنصة العامة
+                $query->where(function ($scope) {
+                    $scope->where('roles.scope', 'platform')
+                        ->whereNull('user_roles.institution_id')
+                        ->whereNull('user_roles.branch_id');
+                });
+
+                // صلاحيات المؤسسة
+                if ($institutionId !== null) {
+                    $query->orWhere(function ($scope) use ($institutionId) {
+                        $scope->where('roles.scope', 'institution')
+                            ->where('user_roles.institution_id', $institutionId)
+                            ->whereNull('user_roles.branch_id');
+                    });
+                }
+
+                // صلاحيات الفرع داخل المؤسسة المحددة
+                if ($institutionId !== null && $branchId !== null) {
+                    $query->orWhere(function ($scope) use ($institutionId, $branchId) {
+                        $scope->where('roles.scope', 'branch')
+                            ->where('user_roles.institution_id', $institutionId)
+                            ->where('user_roles.branch_id', $branchId);
+                    });
+                }
+            })
+            ->exists();
+    }
+
     // سجلات الحضور التي سجلها المستخدم
     public function attendanceRecords(): HasMany
     {
