@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
-use App\Models\Staff;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -72,25 +70,8 @@ class StudentAlertLifecycleService
                 ]);
             }
 
-            $assignee = User::query()->findOrFail($validated['assigned_to']);
-
-            $isActiveStaffInSameBranch = Staff::query()
-                ->where('user_id', $assignee->id)
-                ->where('institution_id', $student->institution_id)
-                ->where('branch_id', $student->branch_id)
-                ->where('employment_status', 'active')
-                ->exists();
-
-            if (!$isActiveStaffInSameBranch
-                || !$assignee->hasPermission(
-                    'alerts.view',
-                    (int) $student->institution_id,
-                    (int) $student->branch_id
-                )) {
-                throw ValidationException::withMessages([
-                    'assigned_to' => 'يجب إسناد التنبيه إلى موظف نشط لديه صلاحية متابعة التنبيهات في فرع الطالب نفسه.',
-                ]);
-            }
+            $assignee = app(StudentStaffAssignmentService::class)
+                ->findAssignableUser($student, (int) $validated['assigned_to'], 'alerts.view');
 
             $previousAssignee = $alert->assigned_to;
             $alert->update(['assigned_to' => $assignee->id]);
