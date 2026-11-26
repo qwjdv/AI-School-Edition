@@ -6,6 +6,7 @@ use App\Models\StudentAlert;
 use App\Models\StudentAlertEvent;
 use App\Models\Student;
 use App\Models\StudentIntervention;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -111,6 +112,8 @@ class StudentInterventionService
                 'status' => 'planned',
                 'effectiveness' => 'unknown',
             ]));
+            $this->recordAudit($intervention, $actorUserId, 'student_intervention.created',
+                [], ['status' => 'planned', 'intervention_type' => $intervention->intervention_type]);
 
             return $intervention;
         });
@@ -134,6 +137,8 @@ class StudentInterventionService
                     'status' => 'in_progress',
                     'started_at' => now(),
                 ]);
+                $this->recordAudit($intervention, $actorUserId, 'student_intervention.started',
+                    ['status' => 'planned'], ['status' => 'in_progress']);
             }
 
             if ($intervention->alert_id) {
@@ -229,7 +234,7 @@ class StudentInterventionService
         app(AuditLogService::class)->record(
             $intervention,
             $event,
-            \App\\Models\\User::query()->findOrFail($actorUserId),
+            User::query()->findOrFail($actorUserId),
             $oldValues,
             $newValues,
             $student->institution_id === null ? null : (int) $student->institution_id,
