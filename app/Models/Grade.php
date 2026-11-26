@@ -21,7 +21,7 @@ class Grade extends Model
                 ]);
             }
 
-            if ($grade->status === 'graded'
+            if (($grade->status ?? 'graded') === 'graded'
                 && ((float) $grade->marks_obtained < 0
                     || (float) $grade->marks_obtained > (float) $exam->total_marks)) {
                 throw ValidationException::withMessages([
