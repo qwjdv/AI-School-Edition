@@ -8,6 +8,7 @@ Route::get('/', function () {
 });
 
 Route::middleware('auth')->prefix('student-alerts')->name('student-alerts.')->group(function () {
+    Route::get('/', [StudentAlertController::class, 'index'])->name('index');
     Route::get('/{alert}', [StudentAlertController::class, 'show'])->name('show');
     Route::post('/{alert}/read', [StudentAlertController::class, 'markRead'])->name('read');
     Route::post('/{alert}/acknowledge', [StudentAlertController::class, 'acknowledge'])->name('acknowledge');
