@@ -195,6 +195,9 @@ class StudentAlertAutomationService
                     ],
                     'occurred_at' => $assessment->assessed_at ?? now(),
                 ]);
+
+                // Send one update when the open case improves; do not notify on every low-risk run.
+                $this->notifyGuardiansAfterCommit($alert);
             }
 
             return $alert->refresh();
