@@ -21,8 +21,8 @@ class TimetableIntegrityService
             $this->reject('ends_at', 'يجب أن يكون وقت نهاية الحصة بعد وقت بدايتها.');
         }
 
-        $from = $entry->effective_from?->format('Y-m-d') ?? $entry->effective_from;
-        $until = $entry->effective_until?->format('Y-m-d') ?? $entry->effective_until;
+        $from = $entry->effective_from ? substr((string) $entry->effective_from, 0, 10) : null;
+        $until = $entry->effective_until ? substr((string) $entry->effective_until, 0, 10) : null;
         if ($from && $until && $from > $until) {
             $this->reject('effective_until', 'تاريخ انتهاء الجدول يجب ألا يسبق تاريخ بدايته.');
         }
