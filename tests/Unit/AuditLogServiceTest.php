@@ -1,12 +1,12 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Models\\Student;
-use App\\Services\\AuditLogService;
+use App\Models\Student;
+use App\Services\AuditLogService;
 use InvalidArgumentException;
 use ReflectionMethod;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 class AuditLogServiceTest extends TestCase
 {
@@ -24,7 +24,7 @@ class AuditLogServiceTest extends TestCase
                 'access_token' => 'hidden',
                 'grade' => 92,
             ],
-            'unsupported' => new \\stdClass(),
+            'unsupported' => new \stdClass(),
         ]);
 
         self::assertSame([
