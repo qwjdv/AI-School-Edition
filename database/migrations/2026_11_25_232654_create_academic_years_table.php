@@ -32,7 +32,7 @@ return new class extends Migration
             // منع وجود أكثر من سنة حالية للمؤسسة
             $table->unsignedBigInteger('current_institution_key')
                 ->storedAs(
-                    'IF(is_current = 1, institution_id, NULL)'
+                    'CASE WHEN is_current = 1 THEN institution_id ELSE NULL END'
                 );
 
             $table->timestamps();
