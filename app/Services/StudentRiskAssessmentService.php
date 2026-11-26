@@ -82,7 +82,16 @@ class StudentRiskAssessmentService
         }
 
         $percentages = $grades->map(function ($grade) {
-            return ((float) $grade->marks_obtained / (float) $grade->exam->total_marks) * 100;
+            $marks = (float) $grade->marks_obtained;
+            $totalMarks = (float) $grade->exam->total_marks;
+
+            if ($marks < 0 || $marks > $totalMarks) {
+                throw new InvalidArgumentException(
+                    'توجد درجة غير صالحة في بيانات الطالب؛ يجب أن تكون بين صفر والدرجة النهائية للاختبار.'
+                );
+            }
+
+            return ($marks / $totalMarks) * 100;
         })->values();
 
         $averageGrade = $percentages->isNotEmpty() ? $percentages->avg() : null;
