@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\StudentAccessService;
+use App\Services\StudentAlertQueryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -120,6 +121,90 @@ class StudentAccessRelationshipTest extends TestCase
         self::assertFalse(
             app(StudentAccessService::class)->canAccess($parent, Student::findOrFail($student), 'students.view')
         );
+    }
+
+    public function test_branch_scoped_parent_sees_alerts_only_for_linked_students_in_that_branch(): void
+    {
+        $scope = $this->schoolScope();
+        $parent = User::factory()->create();
+        $this->assignRole($parent, 'parent', $scope);
+
+        $roleId = DB::table('user_roles')->where('user_id', $parent->id)->value('role_id');
+        $permissionId = DB::table('permissions')->insertGetId([
+            'name' => 'View alerts',
+            'slug' => 'alerts.view',
+            'module' => 'alerts',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId,
+            'permission_id' => $permissionId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $otherBranch = DB::table('branches')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'name' => 'Other Branch',
+            'code' => 'OTHER',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $localStudent = $this->student($scope, 'ST-PARENT-LOCAL');
+        $remoteStudent = DB::table('students')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $otherBranch,
+            'student_no' => 'ST-PARENT-REMOTE',
+            'full_name' => 'Student In Other Branch',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $guardianId = DB::table('guardians')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'user_id' => $parent->id,
+            'full_name' => 'Branch Scoped Parent',
+            'phone' => '770000097',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ([$localStudent, $remoteStudent] as $studentId) {
+            DB::table('guardian_student')->insert([
+                'institution_id' => $scope['institution'],
+                'student_id' => $studentId,
+                'guardian_id' => $guardianId,
+                'relationship' => 'father',
+                'is_primary' => true,
+                'can_receive_notifications' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('student_alerts')->insert([
+                'student_id' => $studentId,
+                'category' => 'general_risk',
+                'severity' => 'warning',
+                'title' => 'Test alert',
+                'message' => 'Test alert message',
+                'status' => 'new',
+                'detected_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $visibleStudentIds = app(StudentAlertQueryService::class)
+            ->forUser($parent)
+            ->pluck('student_id')
+            ->all();
+
+        self::assertSame([$localStudent], array_map('intval', $visibleStudentIds));
     }
 
     public function test_teacher_cannot_access_students_through_an_assignment_from_a_past_year(): void
