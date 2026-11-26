@@ -5,9 +5,24 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class Exam extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (Exam $exam): void {
+            $total = (float) $exam->total_marks;
+            $passing = (float) $exam->passing_marks;
+
+            if ($total <= 0 || $passing < 0 || $passing > $total) {
+                throw ValidationException::withMessages([
+                    'total_marks' => 'الدرجة النهائية يجب أن تكون أكبر من صفر، ودرجة النجاح بين صفر والدرجة النهائية.',
+                ]);
+            }
+        });
+    }
+
     protected $fillable = [
         'institution_id',
         'section_id',
