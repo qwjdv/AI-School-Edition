@@ -110,4 +110,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(StudentBehaviorRecord::class, 'recorded_by');
     }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class, 'actor_user_id');
+    }
 }
