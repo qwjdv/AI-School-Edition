@@ -76,4 +76,7 @@ class Enrollment extends Model
     {
         return $this->hasMany(StudentBehaviorRecord::class);
     }
+
+    public function transportAssignments(): HasMany { return $this->hasMany(StudentTransportAssignment::class); }
+    public function libraryLoans(): HasMany { return $this->hasMany(LibraryLoan::class); }
 }
