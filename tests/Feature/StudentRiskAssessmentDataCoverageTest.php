@@ -506,5 +506,63 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertTrue(true);
         }
 
+        // Verify attendance ratios and the comparison of recent grades with earlier results.
+        DB::table('attendance_records')->insert([
+            [
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2026-10-02',
+                'status' => 'absent',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2026-10-03',
+                'status' => 'late',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        foreach ([
+            ['2026-10-05', 90],
+            ['2026-10-10', 80],
+            ['2026-10-15', 70],
+            ['2026-10-20', 60],
+        ] as [$examDate, $marks]) {
+            $trendExam = Exam::create([
+                'institution_id' => $institutionId,
+                'section_id' => $sectionId,
+                'subject_id' => $subjectId,
+                'academic_year_id' => $academicYearId,
+                'term_id' => $termId,
+                'name' => 'Trend Test '.$examDate,
+                'exam_type' => 'monthly',
+                'exam_date' => $examDate,
+                'total_marks' => 100,
+                'passing_marks' => 50,
+                'status' => 'completed',
+            ]);
+
+            Grade::create([
+                'exam_id' => $trendExam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => $marks,
+                'status' => 'graded',
+            ]);
+        }
+
+        $calculatedAssessment = app(StudentRiskAssessmentService::class)->assess(
+            app(\\App\\Models\\Enrollment::class)->findOrFail($enrollmentId),
+            $now
+        );
+        $indicators = collect($calculatedAssessment->indicators)->keyBy('key');
+
+        self::assertSame(33.3, $indicators['absence_rate']['value']);
+        self::assertSame(33.3, $indicators['late_rate']['value']);
+        self::assertSame(76.0, $indicators['average_grade']['value']);
+        self::assertSame(-15.0, $indicators['grade_trend']['value']);
+        self::assertSame(8, $indicators['grade_trend']['points']);
+
     }
 }
