@@ -68,7 +68,14 @@ class StudentAlertQueryService
                             $students->where('institution_id', $institutionId)
                                 ->where('branch_id', $branchId);
                         })->whereHas('enrollment', function (Builder $enrollments) use ($staffIds) {
-                            $enrollments->where('status', 'active')
+                            $enrollments->where('enrollments.status', 'active')
+                                ->whereExists(function ($years) {
+                                    $years->selectRaw('1')
+                                        ->from('academic_years')
+                                        ->whereColumn('academic_years.id', 'enrollments.academic_year_id')
+                                        ->where('academic_years.is_current', true)
+                                        ->where('academic_years.status', 'active');
+                                })
                                 ->whereExists(function ($assignments) use ($staffIds) {
                                     $assignments->selectRaw('1')
                                         ->from('teaching_assignments')
