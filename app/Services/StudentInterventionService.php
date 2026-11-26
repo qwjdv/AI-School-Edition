@@ -144,9 +144,9 @@ class StudentInterventionService
 
         return DB::transaction(function () use ($intervention, $validated) {
             $intervention = StudentIntervention::lockForUpdate()->findOrFail($intervention->id);
-            if ($intervention->status === 'cancelled') {
+            if ($intervention->status !== 'in_progress') {
                 throw ValidationException::withMessages([
-                    'status' => 'لا يمكن إكمال تدخل ملغى.',
+                    'status' => 'يجب بدء تنفيذ التدخل قبل تسجيل اكتماله.',
                 ]);
             }
 
