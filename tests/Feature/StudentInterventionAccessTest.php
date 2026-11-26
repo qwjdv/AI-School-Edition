@@ -80,6 +80,68 @@ class StudentInterventionAccessTest extends TestCase
         ]);
     }
 
+    public function test_completed_intervention_is_recorded_on_alert_without_auto_resolving_it(): void
+    {
+        $scope = $this->schoolScope();
+        $user = User::factory()->create();
+        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $student = $this->student($scope['institution'], $scope['branch']);
+        $now = now();
+
+        $alert = DB::table('student_alerts')->insertGetId([
+            'student_id' => $student,
+            'category' => 'general_risk',
+            'severity' => 'warning',
+            'title' => 'Academic follow-up',
+            'message' => 'Student needs support.',
+            'status' => 'new',
+            'detected_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $intervention = DB::table('student_interventions')->insertGetId([
+            'student_id' => $student,
+            'alert_id' => $alert,
+            'intervention_type' => 'academic_support',
+            'title' => 'Mathematics support',
+            'status' => 'planned',
+            'effectiveness' => 'unknown',
+            'created_by' => $user->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('student-interventions.start', $intervention))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'in_progress');
+
+        $this->postJson(route('student-interventions.complete', $intervention), [
+            'outcome' => 'The student improved in the follow-up assessment.',
+            'effectiveness' => 'effective',
+        ])->assertOk()->assertJsonPath('data.status', 'completed');
+
+        $this->assertDatabaseHas('student_alerts', [
+            'id' => $alert,
+            'status' => 'in_progress',
+        ]);
+        $this->assertDatabaseHas('student_alert_events', [
+            'alert_id' => $alert,
+            'actor_user_id' => $user->id,
+            'event_type' => 'comment_added',
+            'from_status' => 'in_progress',
+            'to_status' => 'in_progress',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $user->id,
+            'event' => 'student_intervention.completed',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $user->id,
+            'event' => 'student_alert.intervention_completed',
+        ]);
+    }
+
     private function schoolScope(): array
     {
         $institution = DB::table('institutions')->insertGetId([
