@@ -22,6 +22,10 @@ class StudentAlertAutomationService
             return $this->createDataQualityAlert($assessment);
         }
 
+        if ($assessment->risk_level === 'low') {
+            return $this->refreshOpenAlertForLowRisk($assessment);
+        }
+
         if (!in_array($assessment->risk_level, ['moderate', 'high', 'critical'], true)) {
             return null;
         }
@@ -127,6 +131,73 @@ class StudentAlertAutomationService
             $this->notifyGuardiansAfterCommit($alert);
 
             return $alert;
+        });
+    }
+
+    /**
+     * Reflect improvement in an existing alert without silently closing it.
+     * A staff member must review and resolve the case.
+     */
+    private function refreshOpenAlertForLowRisk(StudentRiskAssessment $assessment): ?StudentAlert
+    {
+        return DB::transaction(function () use ($assessment) {
+            Enrollment::query()
+                ->whereKey($assessment->enrollment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $alert = StudentAlert::query()
+                ->where('enrollment_id', $assessment->enrollment_id)
+                ->where('category', 'general_risk')
+                ->whereIn('status', ['new', 'acknowledged', 'in_progress'])
+                ->orderByDesc('detected_at')
+                ->lockForUpdate()
+                ->first();
+
+            if (!$alert) {
+                return null;
+            }
+
+            $previousSeverity = $alert->severity;
+            $previousRiskLevel = $alert->context['risk_level'] ?? null;
+            $context = array_merge($alert->context ?? [], [
+                'risk_level' => 'low',
+                'risk_score' => $assessment->risk_score,
+                'model_version' => $assessment->model_version,
+                'period_start' => $assessment->period_start?->toDateString(),
+                'period_end' => $assessment->period_end?->toDateString(),
+                'requires_staff_review' => true,
+            ]);
+
+            $alert->update([
+                'risk_assessment_id' => $assessment->getKey(),
+                'severity' => 'info',
+                'title' => 'تحسن مؤشر التعثر الدراسي',
+                'message' => ($assessment->explanation ?? 'أظهر التقييم الحالي مستوى مخاطر منخفضاً.')
+                    . "\n\nتم رصد تحسن في المؤشر. يرجى مراجعة الحالة من قبل الموظف المختص وإغلاق التنبيه عند التأكد من استقرار الطالب.",
+                'context' => $context,
+                'detected_at' => $assessment->assessed_at ?? now(),
+            ]);
+
+            if ($previousSeverity !== 'info' || $previousRiskLevel !== 'low') {
+                StudentAlertEvent::create([
+                    'alert_id' => $alert->id,
+                    'actor_user_id' => null,
+                    'event_type' => 'comment_added',
+                    'from_status' => $alert->status,
+                    'to_status' => $alert->status,
+                    'note' => 'انخفض تقييم المخاطر إلى مستوى منخفض. تم تحديث شدة التنبيه إلى معلوماتية مع إبقاء الحالة مفتوحة لمراجعة الموظف.',
+                    'metadata' => [
+                        'source' => 'risk_improvement',
+                        'risk_assessment_id' => $assessment->id,
+                        'risk_score' => $assessment->risk_score,
+                        'previous_severity' => $previousSeverity,
+                    ],
+                    'occurred_at' => $assessment->assessed_at ?? now(),
+                ]);
+            }
+
+            return $alert->refresh();
         });
     }
 
