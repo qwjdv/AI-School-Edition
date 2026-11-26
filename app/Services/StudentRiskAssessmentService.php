@@ -136,7 +136,7 @@ class StudentRiskAssessmentService
         $recommendations = $this->recommendations($absenceRate, $lateRate, $averageGrade, $trend);
         $explanation = $this->buildExplanation($score, $riskLevel, $absenceRate, $lateRate, $averageGrade, $trend, $evidenceCount);
 
-        return StudentRiskAssessment::create([
+        $assessment = StudentRiskAssessment::create([
             'student_id' => $enrollment->student_id,
             'enrollment_id' => $enrollment->id,
             'risk_level' => $riskLevel,
@@ -150,6 +150,10 @@ class StudentRiskAssessmentService
             'model_version' => self::MODEL_VERSION,
             'assessed_at' => $end->copy()->endOfDay(),
         ]);
+
+        app(StudentAlertAutomationService::class)->createFromAssessment($assessment);
+
+        return $assessment;
     }
 
     private function calculateGradeTrend(Collection $percentages): ?float
