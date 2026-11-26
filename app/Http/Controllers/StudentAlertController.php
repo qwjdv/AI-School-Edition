@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\StudentAlert;
+use App\Models\StudentIntervention;
 use App\Services\StudentAlertLifecycleService;
 use App\Services\StudentAlertQueryService;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,52 @@ use Illuminate\Support\Facades\Gate;
 
 class StudentAlertController extends Controller
 {
+    public function summary(Request $request, StudentAlertQueryService $alerts): JsonResponse
+    {
+        $visibleAlerts = $alerts->forUser($request->user());
+
+        $statuses = (clone $visibleAlerts)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $severities = (clone $visibleAlerts)
+            ->reorder()
+            ->selectRaw('severity, COUNT(*) as total')
+            ->groupBy('severity')
+            ->pluck('total', 'severity');
+
+        $visibleAlertIds = (clone $visibleAlerts)->select('student_alerts.id');
+
+        $interventions = StudentIntervention::query()
+            ->whereIn('alert_id', $visibleAlertIds);
+
+        return response()->json([
+            'data' => [
+                'alerts' => [
+                    'total' => (int) $statuses->sum(),
+                    'open' => (int) $statuses->only(['new', 'acknowledged', 'in_progress'])->sum(),
+                    'by_status' => $statuses,
+                    'by_severity' => $severities,
+                    'data_quality_open' => (clone $visibleAlerts)
+                        ->where('category', 'missing_assessment')
+                        ->whereIn('status', ['new', 'acknowledged', 'in_progress'])
+                        ->count(),
+                ],
+                'interventions' => [
+                    'active' => (clone $interventions)->whereIn('status', ['planned', 'in_progress'])->count(),
+                    'completed' => (clone $interventions)->where('status', 'completed')->count(),
+                    'effectiveness' => (clone $interventions)
+                        ->where('status', 'completed')
+                        ->selectRaw('effectiveness, COUNT(*) as total')
+                        ->groupBy('effectiveness')
+                        ->pluck('total', 'effectiveness'),
+                ],
+            ],
+        ]);
+    }
+
     public function index(Request $request, StudentAlertQueryService $alerts): JsonResponse
     {
         $filters = $request->validate([
