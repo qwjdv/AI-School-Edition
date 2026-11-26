@@ -185,6 +185,32 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'to_status' => 'resolved',
         ]);
 
+        // A low-risk reassessment may improve an existing risk alert, but must not close it automatically.
+        $riskAlertId = DB::table('student_alerts')->insertGetId([
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'category' => 'general_risk',
+            'severity' => 'warning',
+            'title' => 'Academic risk follow-up',
+            'message' => 'A staff member must review this case.',
+            'status' => 'in_progress',
+            'detected_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $lowRiskAssessment = app(StudentRiskAssessmentService::class)->assess(
+            app(\\App\\Models\\Enrollment::class)->findOrFail($enrollmentId),
+            $now
+        );
+
+        self::assertSame('low', $lowRiskAssessment->risk_level);
+        self::assertDatabaseHas('student_alerts', [
+            'id' => $riskAlertId,
+            'status' => 'in_progress',
+            'severity' => 'info',
+        ]);
+
         try {
             DB::table('attendance_records')->insert([
                 'enrollment_id' => $enrollmentId,
