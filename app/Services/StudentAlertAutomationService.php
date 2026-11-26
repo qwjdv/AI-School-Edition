@@ -19,6 +19,10 @@ class StudentAlertAutomationService
      */
     public function createFromAssessment(StudentRiskAssessment $assessment): ?StudentAlert
     {
+        if ($assessment->risk_level === 'insufficient_data') {
+            return $this->createDataQualityAlert($assessment);
+        }
+
         if (!in_array($assessment->risk_level, ['moderate', 'high', 'critical'], true)) {
             return null;
         }
@@ -153,6 +157,87 @@ class StudentAlertAutomationService
                     new StudentAlertNotification($currentAlert, 'guardian')
                 );
             }
+        });
+    }
+
+
+    /**
+     * Missing evidence is a data-quality issue, never a low-risk result.
+     * Keep one open follow-up per enrollment and record every reassessment.
+     */
+    private function createDataQualityAlert(StudentRiskAssessment $assessment): StudentAlert
+    {
+        return DB::transaction(function () use ($assessment) {
+            Enrollment::query()
+                ->whereKey($assessment->enrollment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $alert = StudentAlert::query()
+                ->where('enrollment_id', $assessment->enrollment_id)
+                ->where('category', 'missing_assessment')
+                ->whereIn('status', ['new', 'acknowledged', 'in_progress'])
+                ->orderByDesc('detected_at')
+                ->lockForUpdate()
+                ->first();
+
+            $attributes = [
+                'risk_assessment_id' => $assessment->getKey(),
+                'severity' => 'warning',
+                'title' => 'بيانات الطالب غير مكتملة',
+                'message' => 'لا توجد سجلات حضور أو درجات كافية لإجراء تقييم موثوق. يرجى استكمال البيانات قبل تصنيف مستوى المخاطر.',
+                'context' => [
+                    'issue' => 'insufficient_evidence',
+                    'risk_score' => 0,
+                    'model_version' => $assessment->model_version,
+                    'period_start' => $assessment->period_start?->toDateString(),
+                    'period_end' => $assessment->period_end?->toDateString(),
+                ],
+                'detected_at' => $assessment->assessed_at ?? now(),
+            ];
+
+            if ($alert) {
+                $alert->update($attributes);
+                StudentAlertEvent::create([
+                    'alert_id' => $alert->id,
+                    'actor_user_id' => null,
+                    'event_type' => 'comment_added',
+                    'from_status' => $alert->status,
+                    'to_status' => $alert->status,
+                    'note' => 'أعاد النظام فحص البيانات وما زالت الأدلة غير كافية لإصدار تقييم مخاطر.',
+                    'metadata' => [
+                        'source' => 'data_quality_reassessment',
+                        'risk_assessment_id' => $assessment->id,
+                    ],
+                    'occurred_at' => $assessment->assessed_at ?? now(),
+                ]);
+
+                return $alert->refresh();
+            }
+
+            $alert = StudentAlert::create(array_merge($attributes, [
+                'student_id' => $assessment->student_id,
+                'enrollment_id' => $assessment->enrollment_id,
+                'category' => 'missing_assessment',
+                'status' => 'new',
+                'dedupe_key' => 'insufficient-data:' . $assessment->getKey(),
+            ]));
+
+            StudentAlertEvent::create([
+                'alert_id' => $alert->id,
+                'actor_user_id' => null,
+                'event_type' => 'created',
+                'from_status' => null,
+                'to_status' => 'new',
+                'note' => 'أنشئ تنبيه جودة بيانات لأن سجلات الحضور والدرجات غير متوفرة.',
+                'metadata' => [
+                    'source' => 'insufficient_evidence',
+                    'risk_assessment_id' => $assessment->id,
+                ],
+                'occurred_at' => $assessment->assessed_at ?? now(),
+            ]);
+
+            return $alert;
         });
     }
 
