@@ -123,7 +123,14 @@ return new class extends Migration
                     );
 
                     if ((int) $remaining->aggregate > 0) {
-                        DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                        try {
+                            DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                        } catch (\\Illuminate\\Database\\QueryException $exception) {
+                            // MariaDB may remove a redundant FK index automatically.
+                            if (!str_contains($exception->getMessage(), '1091')) {
+                                throw $exception;
+                            }
+                        }
                     }
                 } else {
                     // Move the FK support to a separate index, freeing this FK's name.
@@ -151,7 +158,14 @@ return new class extends Migration
                     );
 
                     if ((int) $remaining->aggregate > 0) {
-                        DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                        try {
+                            DB::statement("ALTER TABLE `{$tableName}` DROP INDEX `{$name}`");
+                        } catch (\\Illuminate\\Database\\QueryException $exception) {
+                            // MariaDB may remove a redundant FK index automatically.
+                            if (!str_contains($exception->getMessage(), '1091')) {
+                                throw $exception;
+                            }
+                        }
                     }
                 }
             }
