@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class StudentInterventionService
 {
     /**
-     * Create a follow-up action and move its linked alert into progress.
+     * Create a planned follow-up action linked to the student's case.
      * Authorization and institution/branch scoping must be enforced by the caller.
      */
     public function create(array $data, int $actorUserId): StudentIntervention
