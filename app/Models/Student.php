@@ -13,25 +13,13 @@ class Student extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'institution_id',
-        'branch_id',
-        'student_no',
-        'full_name',
-        'gender',
-        'birth_date',
-        'nationality',
-        'phone',
-        'address',
-        'photo_path',
-        'status',
-        'notes',
+        'institution_id', 'branch_id', 'student_no', 'full_name', 'gender',
+        'birth_date', 'nationality', 'phone', 'address', 'photo_path', 'status', 'notes',
     ];
 
     protected function casts(): array
     {
-        return [
-            'birth_date' => 'date',
-        ];
+        return ['birth_date' => 'date'];
     }
 
     public function institution(): BelongsTo
@@ -46,16 +34,8 @@ class Student extends Model
 
     public function guardians(): BelongsToMany
     {
-        return $this->belongsToMany(
-            Guardian::class,
-            'guardian_student',
-            'student_id',
-            'guardian_id'
-        )->withPivot([
-                'relationship',
-                'is_primary',
-                'can_receive_notifications',
-            ])
+        return $this->belongsToMany(Guardian::class, 'guardian_student', 'student_id', 'guardian_id')
+            ->withPivot(['relationship', 'is_primary', 'can_receive_notifications'])
             ->withTimestamps();
     }
 
@@ -77,5 +57,10 @@ class Student extends Model
     public function interventions(): HasMany
     {
         return $this->hasMany(StudentIntervention::class);
+    }
+
+    public function behaviorRecords(): HasMany
+    {
+        return $this->hasMany(StudentBehaviorRecord::class);
     }
 }
