@@ -40,7 +40,7 @@ return new class extends Migration
             $table->foreign(['institution_id', 'branch_id'], 'transport_vehicles_branch_scope_fk')
                 ->references(['institution_id', 'id'])->on('branches')->restrictOnDelete();
             $table->foreign(['branch_id', 'driver_id'], 'transport_vehicles_driver_branch_fk')
-                ->references(['branch_id', 'id'])->on('staff')->nullOnDelete();
+                ->references(['branch_id', 'id'])->on('staff')->restrictOnDelete();
         });
 
         Schema::create('transport_route_stops', function (Blueprint $table) {
