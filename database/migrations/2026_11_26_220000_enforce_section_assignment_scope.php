@@ -90,28 +90,37 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('teaching_assignments', function (Blueprint $table) {
-            $table->dropForeign('assignments_section_branch_fk');
-            $table->dropForeign('assignments_institution_year_fk');
-            $table->dropForeign('assignments_institution_subject_fk');
-            $table->dropForeign('assignments_branch_teacher_fk');
-            $table->dropForeign('assignments_institution_branch_fk');
+        $dropForeign = function (Blueprint $table, string $name, array $columns): void {
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->dropForeign($columns);
+                return;
+            }
+
+            $table->dropForeign($name);
+        };
+
+        Schema::table('teaching_assignments', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'assignments_section_branch_fk', ['section_id', 'branch_id']);
+            $dropForeign($table, 'assignments_institution_year_fk', ['institution_id', 'academic_year_id']);
+            $dropForeign($table, 'assignments_institution_subject_fk', ['subject_id', 'institution_id']);
+            $dropForeign($table, 'assignments_branch_teacher_fk', ['branch_id', 'teacher_id']);
+            $dropForeign($table, 'assignments_institution_branch_fk', ['institution_id', 'branch_id']);
             $table->dropColumn(['institution_id', 'branch_id']);
         });
 
-        Schema::table('sections', function (Blueprint $table) {
-            $table->dropForeign('sections_institution_year_fk');
-            $table->dropForeign('sections_institution_class_fk');
-            $table->dropForeign('sections_institution_branch_fk');
+        Schema::table('sections', function (Blueprint $table) use ($dropForeign) {
+            $dropForeign($table, 'sections_institution_year_fk', ['institution_id', 'academic_year_id']);
+            $dropForeign($table, 'sections_institution_class_fk', ['institution_id', 'class_id']);
+            $dropForeign($table, 'sections_institution_branch_fk', ['institution_id', 'branch_id']);
             $table->dropColumn('institution_id');
             $table->dropUnique('sections_id_branch_unique');
         });
 
-        Schema::table('academic_years', function (Blueprint $table) {
+        Schema::table('academic_years', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('academic_years_institution_id_unique');
         });
 
-        Schema::table('classes', function (Blueprint $table) {
+        Schema::table('classes', function (Blueprint $table) use ($dropForeign) {
             $table->dropUnique('classes_institution_id_unique');
         });
     }
