@@ -80,7 +80,10 @@ class TimetableIntegrityService
             return null;
         }
 
-        return strlen($value) === 5 ? $value.':00' : $value;
+        $time = strlen($value) === 5 ? $value.':00' : $value;
+        [$hour, $minute, $second] = array_map('intval', explode(':', $time));
+
+        return $hour <= 23 && $minute <= 59 && $second <= 59 ? $time : null;
     }
 
     private function reject(string $field, string $message): never
