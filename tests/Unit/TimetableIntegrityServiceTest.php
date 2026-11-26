@@ -19,6 +19,17 @@ class TimetableIntegrityServiceTest extends TestCase
         ]))->save();
     }
 
+    public function test_it_rejects_invalid_clock_values(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        (new TimetableEntry([
+            'day_of_week' => 1,
+            'starts_at' => '25:00',
+            'ends_at' => '26:00',
+        ]))->save();
+    }
+
     public function test_it_rejects_end_time_before_start_time(): void
     {
         $this->expectException(ValidationException::class);
