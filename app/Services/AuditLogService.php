@@ -73,9 +73,18 @@ class AuditLogService
         $safe = [];
 
         foreach ($values as $key => $value) {
-            $segments = preg_split('/[^a-z0-9]+/i', strtolower((string) $key));
+            $normalizedKey = strtolower(preg_replace(
+                '/[^a-z0-9]/i',
+                '',
+                preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', (string) $key)
+            ));
 
-            if (array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []) {
+            $sensitiveKeys = array_map(
+                static fn (string $sensitiveKey): string => str_replace('_', '', $sensitiveKey),
+                self::SENSITIVE_KEYS
+            );
+
+            if (in_array($normalizedKey, $sensitiveKeys, true)) {
                 continue;
             }
 
