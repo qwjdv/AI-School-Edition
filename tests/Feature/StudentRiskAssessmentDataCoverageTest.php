@@ -90,6 +90,29 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        $nextSectionId = DB::table('sections')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'class_id' => $classId,
+            'academic_year_id' => $academicYearId,
+            'name' => 'B',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('enrollment_transfers')->insert([
+            'enrollment_id' => $enrollmentId,
+            'branch_id' => $branchId,
+            'academic_year_id' => $academicYearId,
+            'from_section_id' => $sectionId,
+            'to_section_id' => $nextSectionId,
+            'transfer_date' => '2026-10-01',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
         DB::table('student_behavior_records')->insert([
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
@@ -135,6 +158,35 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
                 'updated_at' => $now,
             ]);
             self::fail('يجب منع تسجيل الطالب في فرع آخر.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
+
+        $foreignBranchSectionId = DB::table('sections')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $otherBranchId,
+            'class_id' => $classId,
+            'academic_year_id' => $academicYearId,
+            'name' => 'Other Branch Section',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        try {
+            DB::table('enrollment_transfers')->insert([
+                'enrollment_id' => $enrollmentId,
+                'branch_id' => $branchId,
+                'academic_year_id' => $academicYearId,
+                'from_section_id' => $sectionId,
+                'to_section_id' => $foreignBranchSectionId,
+                'transfer_date' => '2026-10-02',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            self::fail('يجب منع انتقال الطالب إلى شعبة في فرع آخر.');
         } catch (QueryException) {
             self::assertTrue(true);
         }
