@@ -235,7 +235,7 @@ erDiagram
         bigint id PK
         bigint student_id FK
         bigint enrollment_id FK
-        decimal risk_score
+        unsignedTinyInteger risk_score
         string risk_level
         decimal confidence_score
         json indicators
@@ -254,7 +254,7 @@ erDiagram
     STUDENT_ALERT_EVENTS {
         bigint id PK
         bigint alert_id FK
-        bigint actor_id FK
+        bigint actor_user_id FK
         string event_type
         json payload
     }
@@ -266,6 +266,8 @@ erDiagram
         bigint alert_id FK
         string intervention_type
         string status
+        bigint assigned_to FK
+        bigint created_by FK
     }
     STUDENT_BEHAVIOR_RECORDS {
         bigint id PK
@@ -274,6 +276,7 @@ erDiagram
         string category
         string severity
         timestamp observed_at
+        bigint recorded_by FK
     }
     NOTIFICATIONS {
         string id PK
@@ -283,8 +286,10 @@ erDiagram
     }
     AUDIT_LOGS {
         bigint id PK
-        bigint user_id FK
+        bigint actor_user_id FK
         string event
+        bigint institution_id FK
+        bigint branch_id FK
         string auditable_type
         bigint auditable_id
         timestamp occurred_at
