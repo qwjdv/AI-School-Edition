@@ -87,6 +87,28 @@ class EnrollmentTransferServiceTest extends TestCase
         }
     }
 
+    public function test_transfer_date_must_fall_within_the_enrollment_academic_year(): void
+    {
+        $scope = $this->school();
+        DB::table('academic_years')->where('id', $scope['academic_year'])
+            ->update(['end_date' => '2026-09-30']);
+        $actor = User::factory()->create();
+
+        try {
+            app(EnrollmentTransferService::class)->transfer(
+                Enrollment::query()->findOrFail($scope['enrollment']),
+                $scope['target_section'],
+                '2026-10-01',
+                $actor->id
+            );
+            self::fail('يجب رفض النقل بتاريخ خارج السنة الدراسية للتسجيل.');
+        } catch (ValidationException) {
+            self::assertSame($scope['current_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 0);
+        }
+    }
+
     public function test_future_transfer_date_is_rejected_without_partial_changes(): void
     {
         $scope = $this->school();
