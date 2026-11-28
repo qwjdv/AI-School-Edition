@@ -3,13 +3,56 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\StudentIntervention;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class StudentInterventionAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_intervention_model_rejects_invalid_lifecycle_dates_and_fields(): void
+    {
+        $scope = $this->schoolScope();
+        $student = $this->student($scope['institution'], $scope['branch']);
+
+        foreach ([
+            [
+                'student_id' => $student,
+                'intervention_type' => 'academic_support',
+                'title' => 'Due before plan',
+                'status' => 'planned',
+                'effectiveness' => 'unknown',
+                'planned_at' => '2026-12-10 09:00:00',
+                'due_at' => '2026-12-09 09:00:00',
+            ],
+            [
+                'student_id' => $student,
+                'intervention_type' => 'academic_support',
+                'title' => 'Missing start timestamp',
+                'status' => 'in_progress',
+                'effectiveness' => 'unknown',
+            ],
+            [
+                'student_id' => $student,
+                'intervention_type' => 'academic_support',
+                'title' => 'Missing outcome',
+                'status' => 'completed',
+                'effectiveness' => 'effective',
+                'started_at' => now(),
+                'completed_at' => now(),
+            ],
+        ] as $invalid) {
+            try {
+                StudentIntervention::create($invalid);
+                self::fail('يجب رفض بيانات التدخل غير المتسقة.');
+            } catch (ValidationException) {
+                $this->assertDatabaseCount('student_interventions', 0);
+            }
+        }
+    }
 
     public function test_branch_scoped_user_cannot_view_interventions_in_another_branch(): void
     {
