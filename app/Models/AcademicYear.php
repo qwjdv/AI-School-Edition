@@ -20,7 +20,7 @@ class AcademicYear extends Model
     protected static function booted(): void
     {
         static::saving(function (self $year): void {
-            app(\\App\\Services\\AcademicIntegrityService::class)->validateAcademicYear([
+            app(\App\Services\AcademicIntegrityService::class)->validateAcademicYear([
                 'institution_id' => $year->institution_id,
                 'start_date' => $year->start_date,
                 'end_date' => $year->end_date,
