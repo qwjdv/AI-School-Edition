@@ -395,11 +395,11 @@ The migrations and model hooks currently enforce these core rules:
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
 - A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Transfers are date-ordered; two transfers for the same enrollment cannot share a date.
-- Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, and attendance records prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
+- Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, attendance, transfers, enrollment-linked behavior, transport assignments, library loan dates, and timetable effective periods prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
 - Attendance and enrollment-linked behavior observations must fall within the enrollment's academic-year period; both are rejected when dated before the student's enrollment. Attendance also cannot have check-out earlier than check-in.
 - Enrollment transfers must fall within the academic-year period, occur after enrollment, and use strictly increasing dates; two transfers for the same enrollment cannot share a date.
-- A student cannot have more than one active transport assignment for an enrollment. Active assignments require an active route and vehicle, a valid stop, an in-year date range, and available vehicle capacity. Vehicle capacity cannot be reduced below active assignments, and a route or vehicle cannot be deactivated while active assignments remain.
-- A physical library copy cannot have more than one active loan. Loan writes lock the copy and synchronize its state with borrowed/returned/lost loans; lost or damaged copies cannot be borrowed.
+- A student cannot have more than one active transport assignment for an enrollment. Active assignments require an active route and vehicle, a valid stop, an in-year date range, and available vehicle capacity. Both active and inactive assignment history must use dates within the academic year. Vehicle capacity cannot be reduced below active assignments, and a route or vehicle cannot be deactivated while active assignments remain.
+- A physical library copy cannot have more than one active loan. Loan dates must fall within the enrollment's academic year and cannot precede enrollment. Loan writes lock the copy and synchronize its state with borrowed/returned/lost loans; lost or damaged copies cannot be borrowed.
 - Active enrollments are checked against section capacity while the section row is locked; section capacity changes use the same lock and cannot be reduced below active enrollment count. Transfers also lock their source and target sections.
 - Timetable writes lock the branch and teacher before checking overlaps, serializing competing writes. Only active entries with intersecting effective dates conflict.
 - Timetable history may reuse a weekly slot after the earlier entry is inactive or outside its effective period.
@@ -408,7 +408,7 @@ The migrations and model hooks currently enforce these core rules:
 
 Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
 
-- Role-scope consistency between a role's declared scope and a user-role assignment. Permission evaluation filters mismatched scopes, but the database does not currently have a cross-table constraint for this rule.
+- Role-scope consistency is validated by the custom Eloquent pivot on role attach/sync operations. The database does not have a cross-table scope constraint, so direct SQL writes bypass this protection.
 
 These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks protect Eloquent writes; direct SQL writes bypass those hooks and should be limited to migrations and controlled maintenance.
 
