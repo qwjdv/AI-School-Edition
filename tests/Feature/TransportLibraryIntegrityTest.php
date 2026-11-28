@@ -1,0 +1,320 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\LibraryBookCopy;
+use App\Models\LibraryLoan;
+use App\Models\StudentTransportAssignment;
+use App\Models\TransportRoute;
+use App\Models\TransportVehicle;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class TransportLibraryIntegrityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_transport_assignment_requires_active_route_and_available_vehicle_capacity(): void
+    {
+        $scope = $this->school();
+        $secondEnrollment = $this->enrollment($scope);
+
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'stop_id' => $scope['stop'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+
+        $this->expectException(ValidationException::class);
+        StudentTransportAssignment::create([
+            'enrollment_id' => $secondEnrollment,
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'stop_id' => $scope['stop'],
+            'start_date' => '2026-09-02',
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_transport_assignment_rejects_inactive_route_and_vehicle(): void
+    {
+        $scope = $this->school();
+        DB::table('transport_routes')->where('id', $scope['route'])->update(['is_active' => false]);
+
+        try {
+            StudentTransportAssignment::create([
+                'enrollment_id' => $scope['enrollment'],
+                'branch_id' => $scope['branch'],
+                'academic_year_id' => $scope['year'],
+                'route_id' => $scope['route'],
+                'vehicle_id' => $scope['vehicle'],
+                'start_date' => '2026-09-01',
+                'status' => 'active',
+            ]);
+            self::fail('يجب رفض المسار غير النشط.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('student_transport_assignments', 0);
+        }
+
+        DB::table('transport_routes')->where('id', $scope['route'])->update(['is_active' => true]);
+        DB::table('transport_vehicles')->where('id', $scope['vehicle'])->update(['status' => 'maintenance']);
+
+        $this->expectException(ValidationException::class);
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_vehicle_cannot_be_deactivated_or_reduced_below_active_assignments(): void
+    {
+        $scope = $this->school();
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+
+        $vehicle = TransportVehicle::query()->findOrFail($scope['vehicle']);
+
+        try {
+            $vehicle->update(['status' => 'maintenance']);
+            self::fail('يجب منع تعطيل مركبة لديها تكليفات نشطة.');
+        } catch (ValidationException) {
+            self::assertSame('active', $vehicle->fresh()->status);
+        }
+
+        try {
+            $vehicle->update(['capacity' => 0]);
+            self::fail('يجب منع سعة مركبة تساوي صفرًا.');
+        } catch (ValidationException) {
+            self::assertSame(1, (int) $vehicle->fresh()->capacity);
+        }
+    }
+
+    public function test_library_loan_updates_copy_status_on_borrow_and_return(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'COPY-'.uniqid(),
+            'status' => 'available',
+        ]);
+
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+
+        self::assertSame('loaned', $copy->fresh()->status);
+
+        $loan->update([
+            'status' => 'returned',
+            'returned_at' => '2026-10-10',
+        ]);
+
+        self::assertSame('available', $copy->fresh()->status);
+    }
+
+    public function test_lost_and_damaged_copies_cannot_be_borrowed_and_lost_loan_marks_copy_lost(): void
+    {
+        $scope = $this->school();
+        $lostCopy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'LOST-'.uniqid(),
+            'status' => 'lost',
+        ]);
+
+        try {
+            LibraryLoan::create([
+                'enrollment_id' => $scope['enrollment'],
+                'branch_id' => $scope['branch'],
+                'academic_year_id' => $scope['year'],
+                'copy_id' => $lostCopy->id,
+                'loan_date' => '2026-10-01',
+                'due_date' => '2026-10-15',
+                'status' => 'borrowed',
+            ]);
+            self::fail('يجب منع إعارة نسخة مفقودة.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('library_loans', 0);
+        }
+
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'BORROW-'.uniqid(),
+            'status' => 'available',
+        ]);
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+        $loan->update(['status' => 'lost']);
+
+        self::assertSame('lost', $copy->fresh()->status);
+    }
+
+    private function school(): array
+    {
+        $now = now();
+        $institution = DB::table('institutions')->insertGetId([
+            'name' => 'Transport Library Test School',
+            'code' => 'TL-'.uniqid(),
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $branch = DB::table('branches')->insertGetId([
+            'institution_id' => $institution,
+            'name' => 'Main Branch',
+            'code' => 'MAIN',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $year = DB::table('academic_years')->insertGetId([
+            'institution_id' => $institution,
+            'name' => '2026-2027',
+            'start_date' => '2026-09-01',
+            'end_date' => '2027-06-30',
+            'is_current' => true,
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $class = DB::table('classes')->insertGetId([
+            'institution_id' => $institution,
+            'name' => 'Grade One',
+            'code' => 'G1',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $section = DB::table('sections')->insertGetId([
+            'institution_id' => $institution,
+            'branch_id' => $branch,
+            'class_id' => $class,
+            'academic_year_id' => $year,
+            'name' => 'A',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $student = DB::table('students')->insertGetId([
+            'institution_id' => $institution,
+            'branch_id' => $branch,
+            'student_no' => 'TL-ST-'.uniqid(),
+            'full_name' => 'Transport Test Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $enrollment = DB::table('enrollments')->insertGetId([
+            'student_id' => $student,
+            'branch_id' => $branch,
+            'section_id' => $section,
+            'academic_year_id' => $year,
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $route = DB::table('transport_routes')->insertGetId([
+            'institution_id' => $institution,
+            'branch_id' => $branch,
+            'name' => 'Main Route',
+            'code' => 'R-'.uniqid(),
+            'direction' => 'round_trip',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $vehicle = DB::table('transport_vehicles')->insertGetId([
+            'institution_id' => $institution,
+            'branch_id' => $branch,
+            'plate_number' => 'BUS-'.uniqid(),
+            'capacity' => 1,
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $stop = DB::table('transport_route_stops')->insertGetId([
+            'route_id' => $route,
+            'branch_id' => $branch,
+            'name' => 'Main Stop',
+            'sequence' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $book = DB::table('library_books')->insertGetId([
+            'institution_id' => $institution,
+            'title' => 'Test Book',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return compact('institution', 'branch', 'year', 'section', 'student', 'enrollment', 'route', 'vehicle', 'stop', 'book');
+    }
+
+    private function enrollment(array $scope): int
+    {
+        $now = now();
+        $student = DB::table('students')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'student_no' => 'TL-ST-'.uniqid(),
+            'full_name' => 'Second Transport Student',
+            'gender' => 'female',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return DB::table('enrollments')->insertGetId([
+            'student_id' => $student,
+            'branch_id' => $scope['branch'],
+            'section_id' => $scope['section'],
+            'academic_year_id' => $scope['year'],
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+}
