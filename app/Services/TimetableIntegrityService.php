@@ -31,9 +31,28 @@ class TimetableIntegrityService
             return;
         }
 
-        $assignment = TeachingAssignment::query()->find($entry->teaching_assignment_id);
-        if (!$assignment) {
-            return; // The database foreign key reports a missing assignment.
+        $assignment = TeachingAssignment::with(['teacher', 'academicYear'])
+            ->find($entry->teaching_assignment_id);
+        $section = \\App\\Models\\Section::with('branch')->find($entry->section_id);
+        if (!$assignment || !$section) {
+            return; // The database foreign keys report missing related records.
+        }
+
+        if (!$section->is_active) {
+            $this->reject('section_id', 'لا يمكن تفعيل جدول لشعبة غير نشطة.');
+        }
+        if (!$assignment->teacher || $assignment->teacher->employment_status !== 'active') {
+            $this->reject('teaching_assignment_id', 'لا يمكن وضع جدول لمعلم غير نشط.');
+        }
+        if ((int) $assignment->section_id !== (int) $section->id
+            || (int) $assignment->academic_year_id !== (int) $section->academic_year_id) {
+            $this->reject('teaching_assignment_id', 'تكليف التدريس لا يطابق الشعبة والسنة المحددتين.');
+        }
+
+        $year = $assignment->academicYear;
+        if ($year && (($from && $from < $year->start_date->toDateString())
+            || ($until && $until > $year->end_date->toDateString()))) {
+            $this->reject('effective_from', 'فترة صلاحية الجدول يجب أن تقع داخل السنة الدراسية.');
         }
 
         $overlaps = TimetableEntry::query()
