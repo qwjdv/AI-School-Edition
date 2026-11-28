@@ -5,9 +5,47 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class StudentAlert extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (self $alert): void {
+            $student = Student::query()->findOrFail($alert->student_id);
+            $enrollment = $alert->enrollment_id
+                ? Enrollment::query()->findOrFail($alert->enrollment_id)
+                : null;
+            $assessment = $alert->risk_assessment_id
+                ? StudentRiskAssessment::query()->findOrFail($alert->risk_assessment_id)
+                : null;
+
+            if ($enrollment && (int) $enrollment->student_id !== (int) $student->id) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'التسجيل الدراسي لا يعود إلى الطالب المرتبط بالتنبيه.',
+                ]);
+            }
+
+            if ($assessment && (int) $assessment->student_id !== (int) $student->id) {
+                throw ValidationException::withMessages([
+                    'risk_assessment_id' => 'تقييم المخاطر لا يعود إلى الطالب المرتبط بالتنبيه.',
+                ]);
+            }
+
+            if ($enrollment && $assessment && (int) $assessment->enrollment_id !== (int) $enrollment->id) {
+                throw ValidationException::withMessages([
+                    'risk_assessment_id' => 'تقييم المخاطر لا يتبع التسجيل الدراسي المرتبط بالتنبيه.',
+                ]);
+            }
+
+            if (!$enrollment && $assessment && $alert->enrollment_id !== null) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'التسجيل الدراسي المرتبط بالتنبيه غير صالح.',
+                ]);
+            }
+        });
+    }
+
     protected $fillable = [
         'student_id',
         'enrollment_id',
