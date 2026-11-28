@@ -1,0 +1,164 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Enrollment;
+use App\Models\User;
+use App\Services\EnrollmentTransferService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class EnrollmentTransferServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_transfer_updates_enrollment_and_records_history_and_audit(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+
+        $transfer = app(EnrollmentTransferService::class)->transfer(
+            Enrollment::query()->findOrFail($scope['enrollment']),
+            $scope['target_section'],
+            '2026-10-01',
+            $actor->id,
+            'Classroom adjustment'
+        );
+
+        self::assertSame($scope['target_section'], (int) $transfer->to_section_id);
+        self::assertSame($scope['current_section'], (int) $transfer->from_section_id);
+        self::assertSame($scope['target_section'], (int) Enrollment::query()
+            ->findOrFail($scope['enrollment'])->section_id);
+
+        $this->assertDatabaseHas('enrollment_transfers', [
+            'id' => $transfer->id,
+            'enrollment_id' => $scope['enrollment'],
+            'from_section_id' => $scope['current_section'],
+            'to_section_id' => $scope['target_section'],
+            'transferred_by' => $actor->id,
+            'reason' => 'Classroom adjustment',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_user_id' => $actor->id,
+            'event' => 'enrollment.transferred',
+            'auditable_id' => $transfer->id,
+        ]);
+    }
+
+    public function test_transfer_rejects_a_different_class_without_partial_changes(): void
+    {
+        $scope = $this->school();
+        $otherClass = DB::table('classes')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'name' => 'Grade Two',
+            'code' => 'G2',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $invalidSection = DB::table('sections')->insertGetId([
+            'branch_id' => $scope['branch'],
+            'class_id' => $otherClass,
+            'academic_year_id' => $scope['academic_year'],
+            'name' => 'A',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            app(EnrollmentTransferService::class)->transfer(
+                Enrollment::query()->findOrFail($scope['enrollment']),
+                $invalidSection,
+                '2026-10-01',
+                User::factory()->create()->id
+            );
+            self::fail('يجب رفض النقل إلى صف مختلف.');
+        } catch (ValidationException) {
+            self::assertSame($scope['current_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 0);
+            $this->assertDatabaseCount('audit_logs', 0);
+        }
+    }
+
+    private function school(): array
+    {
+        $now = now();
+        $institution = DB::table('institutions')->insertGetId([
+            'name' => 'Transfer Service School',
+            'code' => 'TR-'.uniqid(),
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $branch = DB::table('branches')->insertGetId([
+            'institution_id' => $institution,
+            'name' => 'Main Branch',
+            'code' => 'MAIN',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $academicYear = DB::table('academic_years')->insertGetId([
+            'institution_id' => $institution,
+            'name' => '2026-2027',
+            'start_date' => '2026-09-01',
+            'end_date' => '2027-06-30',
+            'is_current' => true,
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $class = DB::table('classes')->insertGetId([
+            'institution_id' => $institution,
+            'name' => 'Grade One',
+            'code' => 'G1',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $currentSection = $this->section($branch, $class, $academicYear, 'A');
+        $targetSection = $this->section($branch, $class, $academicYear, 'B');
+        $student = DB::table('students')->insertGetId([
+            'institution_id' => $institution,
+            'branch_id' => $branch,
+            'student_no' => 'ST-'.uniqid(),
+            'full_name' => 'Transfer Test Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $enrollment = DB::table('enrollments')->insertGetId([
+            'student_id' => $student,
+            'branch_id' => $branch,
+            'section_id' => $currentSection,
+            'academic_year_id' => $academicYear,
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return compact('institution', 'branch', 'academicYear', 'currentSection', 'targetSection', 'enrollment')
+            + ['academic_year' => $academicYear, 'current_section' => $currentSection, 'target_section' => $targetSection];
+    }
+
+    private function section(int $branch, int $class, int $academicYear, string $name): int
+    {
+        return DB::table('sections')->insertGetId([
+            'branch_id' => $branch,
+            'class_id' => $class,
+            'academic_year_id' => $academicYear,
+            'name' => $name,
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+}
