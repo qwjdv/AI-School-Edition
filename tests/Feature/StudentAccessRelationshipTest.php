@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\StudentAccessService;
@@ -136,6 +137,56 @@ class StudentAccessRelationshipTest extends TestCase
 
         self::assertFalse(
             app(StudentAccessService::class)->canAccess($teacher, Student::findOrFail($student), 'students.view')
+        );
+    }
+
+    public function test_soft_deleting_primary_guardian_releases_link_for_replacement(): void
+    {
+        $scope = $this->schoolScope();
+        $studentId = $this->student($scope, 'ST-GUARDIAN-REPLACEMENT');
+        $student = Student::query()->findOrFail($studentId);
+
+        $guardian = Guardian::create([
+            'institution_id' => $scope['institution'],
+            'full_name' => 'Original Primary Guardian',
+            'phone' => '770000111',
+        ]);
+
+        $student->guardians()->attach($guardian->id, [
+            'relationship' => 'father',
+            'is_primary' => true,
+            'can_receive_notifications' => true,
+        ]);
+
+        $guardian->delete();
+
+        $this->assertDatabaseHas('guardian_student', [
+            'student_id' => $studentId,
+            'guardian_id' => $guardian->id,
+            'is_primary' => false,
+            'can_receive_notifications' => false,
+        ]);
+
+        $replacement = Guardian::create([
+            'institution_id' => $scope['institution'],
+            'full_name' => 'Replacement Primary Guardian',
+            'phone' => '770000112',
+        ]);
+
+        $student->guardians()->attach($replacement->id, [
+            'relationship' => 'mother',
+            'is_primary' => true,
+            'can_receive_notifications' => true,
+        ]);
+
+        self::assertSame(2, DB::table('guardian_student')->where('student_id', $studentId)->count());
+        self::assertSame(1, DB::table('guardian_student')
+            ->where('student_id', $studentId)
+            ->where('is_primary', true)
+            ->count());
+        self::assertSame(
+            [$replacement->id],
+            $student->fresh()->guardians()->pluck('guardians.id')->all()
         );
     }
 
