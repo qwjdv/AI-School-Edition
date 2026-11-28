@@ -23,6 +23,7 @@ class AcademicIntegrityService
     public function validateExam(array $data): array
     {
         $validated = Validator::make($data, [
+            'id' => ['nullable', 'integer', 'exists:exams,id'],
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
             'section_id' => ['required', 'integer', 'exists:sections,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -51,6 +52,38 @@ class AcademicIntegrityService
         }
         if ((int) $term->academic_year_id !== (int) $year->id) {
             $errors['term_id'] = 'الفصل الدراسي المحدد لا يتبع السنة الدراسية المختارة.';
+        }
+
+        if (!empty($validated['id'])) {
+            $hasGrades = DB::table('grades')->where('exam_id', $validated['id'])->exists();
+
+            if ($hasGrades) {
+                $original = DB::table('exams')->where('id', $validated['id'])->first();
+
+                foreach ([
+                    'institution_id' => 'institution_id',
+                    'section_id' => 'section_id',
+                    'subject_id' => 'subject_id',
+                    'academic_year_id' => 'academic_year_id',
+                    'term_id' => 'term_id',
+                ] as $field => $column) {
+                    if ((int) $validated[$field] !== (int) $original->{$column}) {
+                        $errors[$field] = 'لا يمكن تغيير بيانات الاختبار الأساسية بعد تسجيل درجات مرتبطة به.';
+                    }
+                }
+
+                if (date('Y-m-d', strtotime($validated['exam_date'])) !== date('Y-m-d', strtotime($original->exam_date))) {
+                    $errors['exam_date'] = 'لا يمكن تغيير تاريخ اختبار بعد تسجيل درجات مرتبطة به؛ حتى لا يتغير السجل التاريخي للشعب.';
+                }
+
+                $highestGrade = DB::table('grades')
+                    ->where('exam_id', $validated['id'])
+                    ->max('marks_obtained');
+
+                if ($highestGrade !== null && (float) $validated['total_marks'] < (float) $highestGrade) {
+                    $errors['total_marks'] = 'لا يمكن خفض الدرجة النهائية إلى أقل من درجة مسجلة بالفعل.';
+                }
+            }
         }
 
         $date = date('Y-m-d', strtotime($validated['exam_date']));
