@@ -25,17 +25,9 @@ class Grade extends Model
                 ]);
             }
 
-            $sectionIsCurrent = (int) $exam->section_id === (int) $enrollment->section_id;
-            $sectionIsHistorical = EnrollmentTransfer::query()
-                ->where('enrollment_id', $enrollment->id)
-                ->where(fn ($query) => $query
-                    ->where('from_section_id', $exam->section_id)
-                    ->orWhere('to_section_id', $exam->section_id))
-                ->exists();
-
-            if (!$sectionIsCurrent && !$sectionIsHistorical) {
+            if (!$enrollment->wasInSectionOnDate((int) $exam->section_id, $exam->exam_date)) {
                 throw ValidationException::withMessages([
-                    'exam_id' => 'لا يمكن تسجيل درجة في شعبة لم يكن الطالب مسجلاً فيها حالياً أو وفق سجل النقل.',
+                    'exam_id' => 'تاريخ الاختبار لا يقع ضمن فترة تسجيل الطالب في هذه الشعبة.',
                 ]);
             }
 

@@ -112,11 +112,14 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'academic_year_id' => $academicYearId,
             'from_section_id' => $sectionId,
             'to_section_id' => $nextSectionId,
-            'transfer_date' => '2026-10-01',
+            'transfer_date' => '2026-10-03',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
+        DB::table('enrollments')
+            ->where('id', $enrollmentId)
+            ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
 
         DB::table('student_behavior_records')->insert([
             'student_id' => $studentId,
@@ -519,6 +522,21 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertTrue(true);
         }
 
+        // Historical/inactive timetable rows may reuse a weekly slot without conflicting.
+        DB::table('timetable_entries')->insert([
+            'teaching_assignment_id' => $assignmentId,
+            'section_id' => $sectionId,
+            'day_of_week' => 1,
+            'starts_at' => '08:00:00',
+            'ends_at' => '08:45:00',
+            'effective_from' => '2026-10-01',
+            'effective_until' => '2026-10-15',
+            'is_active' => false,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $this->assertDatabaseCount('timetable_entries', 2);
+
         // Verify attendance ratios and the comparison of recent grades with earlier results.
         DB::table('attendance_records')->insert([
             [
@@ -545,7 +563,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ] as [$examDate, $marks]) {
             $trendExam = Exam::create([
                 'institution_id' => $institutionId,
-                'section_id' => $sectionId,
+                'section_id' => $nextSectionId,
                 'subject_id' => $subjectId,
                 'academic_year_id' => $academicYearId,
                 'term_id' => $termId,
@@ -568,7 +586,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         // Grades from cancelled exams must not affect risk indicators.
         $cancelledExam = Exam::create([
             'institution_id' => $institutionId,
-            'section_id' => $sectionId,
+            'section_id' => $nextSectionId,
             'subject_id' => $subjectId,
             'academic_year_id' => $academicYearId,
             'term_id' => $termId,
@@ -598,10 +616,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertEquals(-15.0, $indicators['grade_trend']['value']);
         self::assertSame(8, $indicators['grade_trend']['points']);
 
-        // A section transfer must preserve historical grades and allow new grades in the new section.
-        DB::table('enrollments')
-            ->where('id', $enrollmentId)
-            ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
+        // The enrollment already reflects the documented transfer from section A to B.
 
         $postTransferExam = Exam::create([
             'institution_id' => $institutionId,
@@ -634,7 +649,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'term_id' => $termId,
             'name' => 'Historical-section Test',
             'exam_type' => 'monthly',
-            'exam_date' => '2026-10-24',
+            'exam_date' => '2026-10-02',
             'total_marks' => 100,
             'passing_marks' => 50,
             'status' => 'completed',
@@ -650,6 +665,45 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'enrollment_id' => $enrollmentId,
             'marks_obtained' => 72,
         ]);
+
+        // A previous section must not accept a grade dated after the student left it.
+        $lateHistoricalExam = Exam::create([
+            'institution_id' => $institutionId,
+            'section_id' => $sectionId,
+            'subject_id' => $subjectId,
+            'academic_year_id' => $academicYearId,
+            'term_id' => $termId,
+            'name' => 'Late Historical-section Test',
+            'exam_type' => 'monthly',
+            'exam_date' => '2026-10-24',
+            'total_marks' => 100,
+            'passing_marks' => 50,
+            'status' => 'completed',
+        ]);
+        try {
+            Grade::create([
+                'exam_id' => $lateHistoricalExam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => 70,
+                'status' => 'graded',
+            ]);
+            self::fail('يجب رفض درجة اختبار قديم بتاريخ بعد انتقال الطالب إلى شعبة أخرى.');
+        } catch (ValidationException) {
+            self::assertDatabaseMissing('grades', [
+                'exam_id' => $lateHistoricalExam->id,
+                'enrollment_id' => $enrollmentId,
+            ]);
+        }
+        try {
+            app(AcademicIntegrityService::class)->validateGrade([
+                'exam_id' => $lateHistoricalExam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => 70,
+            ]);
+            self::fail('يجب أن يرفض مدقق النزاهة الأكاديمية تاريخ اختبار خارج فترة الشعبة.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
 
         // A same-branch section with no enrollment or transfer history must be rejected.
         $unrelatedSectionId = DB::table('sections')->insertGetId([

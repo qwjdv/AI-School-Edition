@@ -86,9 +86,9 @@ class EnrollmentTransferService
             $lastTransferDate = EnrollmentTransfer::query()
                 ->where('enrollment_id', $enrollment->id)
                 ->max('transfer_date');
-            if ($lastTransferDate !== null && $effectiveDate->lt(Carbon::parse($lastTransferDate)->startOfDay())) {
+            if ($lastTransferDate !== null && $effectiveDate->lte(Carbon::parse($lastTransferDate)->startOfDay())) {
                 throw ValidationException::withMessages([
-                    'transfer_date' => 'تاريخ النقل لا يمكن أن يسبق آخر انتقال مسجل للطالب.',
+                    'transfer_date' => 'يجب أن يكون تاريخ النقل بعد تاريخ آخر انتقال مسجل للطالب.',
                 ]);
             }
 

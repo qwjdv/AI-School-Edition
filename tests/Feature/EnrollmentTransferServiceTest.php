@@ -134,6 +134,34 @@ class EnrollmentTransferServiceTest extends TestCase
         }
     }
 
+    public function test_transfer_rejects_a_second_transfer_on_the_same_date(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+        $service = app(EnrollmentTransferService::class);
+
+        $service->transfer(
+            Enrollment::query()->findOrFail($scope['enrollment']),
+            $scope['target_section'],
+            '2026-10-01',
+            $actor->id
+        );
+
+        try {
+            $service->transfer(
+                Enrollment::query()->findOrFail($scope['enrollment']),
+                $scope['current_section'],
+                '2026-10-01',
+                $actor->id
+            );
+            self::fail('يجب منع تنفيذ انتقالين للتسجيل نفسه في اليوم ذاته.');
+        } catch (ValidationException) {
+            self::assertSame($scope['target_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 1);
+        }
+    }
+
     private function school(): array
     {
         $now = now();
