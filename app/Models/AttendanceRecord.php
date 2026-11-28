@@ -7,6 +7,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AttendanceRecord extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (self $record): void {
+            app(\\App\\Services\\AcademicIntegrityService::class)->validateAttendanceRecord([
+                'enrollment_id' => $record->enrollment_id,
+                'attendance_date' => $record->attendance_date,
+                'status' => $record->status,
+            ]);
+
+            if ($record->check_in && $record->check_out
+                && strtotime((string) $record->check_out) < strtotime((string) $record->check_in)) {
+                throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                    'check_out' => 'وقت الانصراف يجب ألا يسبق وقت الحضور.',
+                ]);
+            }
+        });
+    }
+
     protected $fillable = [
         'enrollment_id',
         'attendance_date',
