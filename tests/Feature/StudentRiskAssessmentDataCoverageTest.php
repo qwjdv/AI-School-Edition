@@ -552,6 +552,27 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             ]);
         }
 
+        // Grades from cancelled exams must not affect risk indicators.
+        $cancelledExam = Exam::create([
+            'institution_id' => $institutionId,
+            'section_id' => $sectionId,
+            'subject_id' => $subjectId,
+            'academic_year_id' => $academicYearId,
+            'term_id' => $termId,
+            'name' => 'Cancelled Test',
+            'exam_type' => 'monthly',
+            'exam_date' => '2026-10-18',
+            'total_marks' => 100,
+            'passing_marks' => 50,
+            'status' => 'cancelled',
+        ]);
+        Grade::create([
+            'exam_id' => $cancelledExam->id,
+            'enrollment_id' => $enrollmentId,
+            'marks_obtained' => 0,
+            'status' => 'graded',
+        ]);
+
         $calculatedAssessment = app(StudentRiskAssessmentService::class)->assess(
             app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
             $now
