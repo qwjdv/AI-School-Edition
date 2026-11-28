@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 class StudentAlertEvent extends Model
 {
     protected static function booted(): void
     {
         static::deleting(function (): void {
-            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'event' => 'لا يمكن حذف حدث من سجل التنبيه؛ يجب الحفاظ على التسلسل التاريخي.',
             ]);
         });
