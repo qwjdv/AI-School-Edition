@@ -243,10 +243,16 @@ class AcademicIntegrityService
                 ->join('teaching_assignments', 'teaching_assignments.id', '=', 'timetable_entries.teaching_assignment_id')
                 ->where('teaching_assignments.academic_year_id', $yearId)
                 ->where(function ($query) use ($start, $end) {
-                    $query->where(function ($nested) use ($start) {
-                        $nested->whereNotNull('effective_from')->whereDate('effective_from', '<', $start);
-                    })->orWhere(function ($nested) use ($end) {
-                        $nested->whereNotNull('effective_until')->whereDate('effective_until', '>', $end);
+                    $query->where(function ($nested) use ($start, $end) {
+                        $nested->whereNotNull('effective_from')
+                            ->where(function ($range) use ($start, $end) {
+                                $range->whereDate('effective_from', '<', $start)->orWhereDate('effective_from', '>', $end);
+                            });
+                    })->orWhere(function ($nested) use ($start, $end) {
+                        $nested->whereNotNull('effective_until')
+                            ->where(function ($range) use ($start, $end) {
+                                $range->whereDate('effective_until', '<', $start)->orWhereDate('effective_until', '>', $end);
+                            });
                     });
                 })->exists();
 
@@ -341,12 +347,14 @@ class AcademicIntegrityService
         $academicYear = $assignment->academicYear;
         if ($academicYear) {
             if (!empty($validated['effective_from'])
-                && $validated['effective_from'] < $academicYear->start_date->format('Y-m-d')) {
-                $errors['effective_from'] = 'بداية صلاحية الجدول تسبق بداية السنة الدراسية.';
+                && ($validated['effective_from'] < $academicYear->start_date->format('Y-m-d')
+                    || $validated['effective_from'] > $academicYear->end_date->format('Y-m-d'))) {
+                $errors['effective_from'] = 'بداية صلاحية الجدول يجب أن تقع داخل السنة الدراسية.';
             }
             if (!empty($validated['effective_until'])
-                && $validated['effective_until'] > $academicYear->end_date->format('Y-m-d')) {
-                $errors['effective_until'] = 'نهاية صلاحية الجدول تتجاوز نهاية السنة الدراسية.';
+                && ($validated['effective_until'] < $academicYear->start_date->format('Y-m-d')
+                    || $validated['effective_until'] > $academicYear->end_date->format('Y-m-d'))) {
+                $errors['effective_until'] = 'نهاية صلاحية الجدول يجب أن تقع داخل السنة الدراسية.';
             }
         }
 
