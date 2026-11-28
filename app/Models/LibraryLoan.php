@@ -90,6 +90,10 @@ class LibraryLoan extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages(['loan' => 'لا يمكن حذف سجل إعارة؛ حدّث حالته إلى مُعاد أو مفقود للاحتفاظ بالتاريخ.']);
+        });
+
         static::saving(function (self $loan): void {
             $errors = [];
             $loanDate = $loan->loan_date ? Carbon::parse($loan->loan_date) : null;

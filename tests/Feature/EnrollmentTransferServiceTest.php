@@ -48,6 +48,21 @@ class EnrollmentTransferServiceTest extends TestCase
         ]);
     }
 
+    public function test_enrollment_transfer_history_cannot_be_deleted(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+        $transfer = app(EnrollmentTransferService::class)->transfer(
+            Enrollment::query()->findOrFail($scope['enrollment']),
+            $scope['target_section'],
+            '2026-10-01',
+            $actor->id
+        );
+
+        $this->expectException(ValidationException::class);
+        $transfer->delete();
+    }
+
     public function test_transfer_rejects_a_different_class_without_partial_changes(): void
     {
         $scope = $this->school();
