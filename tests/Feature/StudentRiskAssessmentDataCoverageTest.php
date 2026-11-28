@@ -169,7 +169,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             $this->assertDatabaseHas('student_alert_events', ['id' => $alertEvent->id]);
         }
 
-        $intervention = \\App\\Models\\StudentIntervention::create([
+        $intervention = \App\Models\StudentIntervention::create([
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
             'intervention_type' => 'academic_support',
