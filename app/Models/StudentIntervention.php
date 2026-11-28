@@ -10,6 +10,12 @@ class StudentIntervention extends Model
 {
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages([
+                'intervention' => 'لا يمكن حذف سجل التدخل؛ حدّث حالته إلى ملغى للاحتفاظ بالتاريخ.',
+            ]);
+        });
+
         static::saving(function (self $intervention): void {
             $student = Student::query()->findOrFail($intervention->student_id);
             $enrollment = $intervention->enrollment_id

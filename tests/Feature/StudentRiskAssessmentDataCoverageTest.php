@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Enrollment;
 use App\Models\StudentRiskAssessment;
 use App\Models\StudentAlert;
+use App\Models\StudentAlertEvent;
 use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
@@ -153,6 +154,35 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::fail('يجب منع حذف سجل التنبيه.');
         } catch (ValidationException) {
             $this->assertDatabaseHas('student_alerts', ['id' => $validAlert->id]);
+        }
+
+        $alertEvent = StudentAlertEvent::create([
+            'alert_id' => $validAlert->id,
+            'event_type' => 'created',
+            'to_status' => 'new',
+            'note' => 'Initial alert event',
+            'occurred_at' => $now,
+        ]);
+        try {
+            $alertEvent->delete();
+            self::fail('يجب منع حذف أحداث سجل التنبيه.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('student_alert_events', ['id' => $alertEvent->id]);
+        }
+
+        $intervention = \App\Models\StudentIntervention::create([
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'intervention_type' => 'academic_support',
+            'title' => 'Keep intervention history',
+            'status' => 'planned',
+            'effectiveness' => 'unknown',
+        ]);
+        try {
+            $intervention->delete();
+            self::fail('يجب منع حذف سجل التدخل.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('student_interventions', ['id' => $intervention->id]);
         }
 
         $transferTargetId = DB::table('sections')->insertGetId([
