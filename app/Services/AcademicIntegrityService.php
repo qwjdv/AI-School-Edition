@@ -11,6 +11,7 @@ use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\TimetableEntry;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AcademicIntegrityService
@@ -188,10 +189,42 @@ class AcademicIntegrityService
     public function validateAcademicYear(array $data): array
     {
         $validated = Validator::make($data, [
+            'id' => ['nullable', 'integer', 'exists:academic_years,id'],
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
         ])->validate();
+
+        if (!empty($validated['id'])) {
+            $yearId = (int) $validated['id'];
+            $start = date('Y-m-d', strtotime($validated['start_date']));
+            $end = date('Y-m-d', strtotime($validated['end_date']));
+            $hasOutOfRangeTerms = DB::table('terms')->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('start_date', '<', $start)->orWhereDate('end_date', '>', $end);
+                })->exists();
+            $hasOutOfRangeEnrollments = DB::table('enrollments')->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('enrollment_date', '<', $start)->orWhereDate('enrollment_date', '>', $end);
+                })->exists();
+            $hasOutOfRangeExams = DB::table('exams')->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('exam_date', '<', $start)->orWhereDate('exam_date', '>', $end);
+                })->exists();
+            $hasOutOfRangeAttendance = DB::table('attendance_records')
+                ->join('enrollments', 'enrollments.id', '=', 'attendance_records.enrollment_id')
+                ->where('enrollments.academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('attendance_records.attendance_date', '<', $start)
+                        ->orWhereDate('attendance_records.attendance_date', '>', $end);
+                })->exists();
+
+            if ($hasOutOfRangeTerms || $hasOutOfRangeEnrollments || $hasOutOfRangeExams || $hasOutOfRangeAttendance) {
+                throw ValidationException::withMessages([
+                    'end_date' => 'لا يمكن تغيير حدود السنة الدراسية بما يجعل فصولًا أو تسجيلات أو اختبارات أو سجلات حضور موجودة خارجها.',
+                ]);
+            }
+        }
 
         return $validated;
     }
@@ -199,6 +232,7 @@ class AcademicIntegrityService
     public function validateTerm(array $data): array
     {
         $validated = Validator::make($data, [
+            'id' => ['nullable', 'integer', 'exists:terms,id'],
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
@@ -211,6 +245,20 @@ class AcademicIntegrityService
             throw ValidationException::withMessages([
                 'start_date' => 'يجب أن يقع الفصل الدراسي بالكامل داخل حدود السنة الدراسية.',
             ]);
+        }
+
+        if (!empty($validated['id'])) {
+            $termId = (int) $validated['id'];
+            $hasOutOfRangeExams = DB::table('exams')->where('term_id', $termId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('exam_date', '<', $start)->orWhereDate('exam_date', '>', $end);
+                })->exists();
+
+            if ($hasOutOfRangeExams) {
+                throw ValidationException::withMessages([
+                    'end_date' => 'لا يمكن تعديل تاريخ الفصل الدراسي بما يجعل اختبارات مسجلة خارجه.',
+                ]);
+            }
         }
 
         return $validated;
