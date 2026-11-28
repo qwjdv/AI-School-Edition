@@ -96,7 +96,10 @@ class LibraryLoan extends Model
             }
 
             if (!in_array($loan->status, ['borrowed', 'returned', 'lost'], true)) {
-                $errors['status'] = 'حالة الإعارة غير صحيحة.';\n            }\n\n            if (($loan->status === 'returned') !== (bool) $returnedAt) {
+                $errors['status'] = 'حالة الإعارة غير صحيحة.';
+            }
+
+            if (($loan->status === 'returned') !== (bool) $returnedAt) {
                 $errors['returned_at'] = 'A returned loan must have a return date, and an active or lost loan must not.';
             }
 
