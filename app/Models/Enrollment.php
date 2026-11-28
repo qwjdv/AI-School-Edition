@@ -46,6 +46,7 @@ class Enrollment extends Model
             ? (int) $this->section_id
             : (int) $transfers->first()->from_section_id;
         $previousDate = null;
+        $processedAllTransfers = true;
 
         foreach ($transfers as $transfer) {
             $transferDate = $transfer->transfer_date->toDateString();
@@ -55,6 +56,7 @@ class Enrollment extends Model
             }
 
             if ($date < $transferDate) {
+                $processedAllTransfers = false;
                 break;
             }
 
@@ -62,7 +64,8 @@ class Enrollment extends Model
             $previousDate = $transferDate;
         }
 
-        if ($transfers->isNotEmpty() && $currentSectionId !== (int) $this->section_id) {
+        if ($processedAllTransfers && $transfers->isNotEmpty()
+            && $currentSectionId !== (int) $this->section_id) {
             return false;
         }
 
