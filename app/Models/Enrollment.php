@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Enrollment extends Model
 {
@@ -44,7 +46,7 @@ class Enrollment extends Model
                 return;
             }
 
-            $data = app(\\App\\Services\\AcademicIntegrityService::class)->validateEnrollment([
+            $data = app(\App\Services\AcademicIntegrityService::class)->validateEnrollment([
                 'student_id' => $enrollment->student_id,
                 'section_id' => $enrollment->section_id,
                 'academic_year_id' => $enrollment->academic_year_id,
@@ -61,7 +63,7 @@ class Enrollment extends Model
                 ->where('section_id', $section->id)
                 ->where('academic_year_id', $data['academic_year_id'])
                 ->where('status', 'active')
-                ->when($enrollment->exists, fn ($query) => $query->whereKeyNot($enrollment->getKey()))
+                ->when($enrollment->exists, fn ($query) => $query->where('id', '<>', $enrollment->getKey()))
                 ->count();
 
             if ($activeEnrollments >= (int) $section->capacity) {
