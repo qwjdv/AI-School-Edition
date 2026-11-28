@@ -21,7 +21,7 @@ class Exam extends Model
                 ]);
             }
 
-            app(\\App\\Services\\AcademicIntegrityService::class)->validateExam([
+            app(\App\Services\AcademicIntegrityService::class)->validateExam([
                 'institution_id' => $exam->institution_id,
                 'section_id' => $exam->section_id,
                 'subject_id' => $exam->subject_id,
