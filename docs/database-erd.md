@@ -398,7 +398,7 @@ The migrations and model hooks currently enforce these core rules:
 - Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, attendance, transfers, enrollment-linked behavior, transport assignments, library loan dates, and timetable effective periods prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
 - Attendance and enrollment-linked behavior observations must fall within the enrollment's academic-year period; both are rejected when dated before the student's enrollment. Attendance also cannot have check-out earlier than check-in.
 - Enrollment transfers must fall within the academic-year period, occur after enrollment, and use strictly increasing dates; two transfers for the same enrollment cannot share a date.
-- A student cannot have more than one active transport assignment for an enrollment. Active assignments require an active route and vehicle, a valid stop, an in-year date range, and available vehicle capacity. Both active and inactive assignment history must use dates within the academic year. Vehicle capacity cannot be reduced below active assignments, and a route or vehicle cannot be deactivated while active assignments remain. Eloquent deletion of transport assignment history is blocked; mark old assignments inactive instead.
+- A student cannot have more than one active transport assignment for an enrollment. Active assignments require an active route, a valid stop, and an in-year date range; when a vehicle is assigned (the schema allows it to be null), it must be active and have available capacity. Both active and inactive assignment history must use dates within the academic year. Vehicle capacity cannot be reduced below active assignments, and a route or vehicle cannot be deactivated while active assignments remain. Eloquent deletion of transport assignment history is blocked; mark old assignments inactive instead.
 - A physical library copy cannot have more than one active loan. Loan dates must fall within the enrollment's academic year and cannot precede enrollment. Loan writes lock the copy and synchronize its state with borrowed/returned/lost loans; lost or damaged copies cannot be borrowed. Eloquent deletion of loan history is blocked; transition the loan to returned or lost instead.
 - Active enrollments are checked against section capacity while the section row is locked; section capacity changes use the same lock and cannot be reduced below active enrollment count. Transfers also lock their source and target sections.
 - Timetable writes lock the branch and teacher before checking overlaps, serializing competing writes. Only active entries with intersecting effective dates conflict.
@@ -406,12 +406,12 @@ The migrations and model hooks currently enforce these core rules:
 
 ## Rules intentionally handled by application services
 
-Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
+Some protections are enforced in the application layer and are not expressed as ordinary foreign keys or database cross-table constraints:
 
 - Role-scope consistency is validated by the custom Eloquent pivot on role attach/sync operations. The database does not have a cross-table scope constraint, so direct SQL writes bypass this protection.
 - Audit old/new JSON payloads recursively redact credentials and personal identifiers such as email, phone, national ID, address, and birth date.
 
-These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks and custom pivots protect Eloquent writes, including history deletion guards and audit-payload redaction. Direct SQL writes bypass these protections and should be limited to migrations and controlled maintenance.
+These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks and custom pivots protect individual Eloquent model and pivot writes, including history deletion guards and audit-payload redaction. Direct SQL and bulk query-builder operations (such as `DB::table(...)->update()` or `Model::query()->delete()`) bypass model events and must be limited to migrations and controlled maintenance.
 
 ## Data-model decisions
 
