@@ -61,7 +61,7 @@ return new class extends Migration
         } else {
             // Remove enrollment-scoped child constraints before their candidate keys.
             $dropScopedForeignKeys = function (string $child, string $parent): void {
-                $constraints = \\Illuminate\\Support\\Facades\\DB::select(
+                $constraints = \Illuminate\Support\Facades\DB::select(
                     'SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
                      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
                        AND REFERENCED_TABLE_NAME = ?
@@ -72,7 +72,7 @@ return new class extends Migration
 
                 foreach ($constraints as $constraint) {
                     $name = str_replace('`', '', $constraint->CONSTRAINT_NAME);
-                    \\Illuminate\\Support\\Facades\\DB::statement(
+                    \Illuminate\Support\Facades\DB::statement(
                         'ALTER TABLE `'.$child.'` DROP FOREIGN KEY `'.$name.'`'
                     );
                 }
