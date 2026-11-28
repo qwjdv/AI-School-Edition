@@ -59,6 +59,10 @@ return new class extends Migration
                 $table->dropForeign(['student_id', 'enrollment_id', 'risk_assessment_id']);
                 $table->dropUnique('student_alert_case_enrollment_unique');
             });
+
+            Schema::table('student_risk_assessments', function (Blueprint $table) {
+                $table->dropUnique('risk_assessment_case_enrollment_unique');
+            });
         } else {
             // Remove all enrollment-scoped foreign keys before their candidate keys.
             $dropForeignKeys = function (string $child, string $parent): void {
