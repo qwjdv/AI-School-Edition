@@ -563,7 +563,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ] as [$examDate, $marks]) {
             $trendExam = Exam::create([
                 'institution_id' => $institutionId,
-                'section_id' => $sectionId,
+                'section_id' => $nextSectionId,
                 'subject_id' => $subjectId,
                 'academic_year_id' => $academicYearId,
                 'term_id' => $termId,
@@ -586,7 +586,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         // Grades from cancelled exams must not affect risk indicators.
         $cancelledExam = Exam::create([
             'institution_id' => $institutionId,
-            'section_id' => $sectionId,
+            'section_id' => $nextSectionId,
             'subject_id' => $subjectId,
             'academic_year_id' => $academicYearId,
             'term_id' => $termId,
