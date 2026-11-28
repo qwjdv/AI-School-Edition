@@ -394,6 +394,7 @@ The migrations and model hooks currently enforce these core rules:
 - A student has at most one enrollment per academic year.
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
+- Student alert events and intervention history are append-only: application deletion hooks and restrictive foreign keys prevent removing event records or deleting an alert that still has event history.
 - A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Transfers are date-ordered; two transfers for the same enrollment cannot share a date. Eloquent deletion of transfer history is blocked because it is required to reconstruct historical section membership.
 - Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, attendance, transfers, enrollment-linked behavior, transport assignments, library loan dates, and timetable effective periods prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
 - Attendance and enrollment-linked behavior observations must fall within the enrollment's academic-year period; both are rejected when dated before the student's enrollment. Attendance also cannot have check-out earlier than check-in.
