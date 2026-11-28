@@ -623,5 +623,19 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'enrollment_id' => $enrollmentId,
             'section_id' => $sectionId,
         ]);
+
+        $returnTransfer = EnrollmentTransfer::create([
+            'enrollment_id' => $enrollmentId,
+            'from_section_id' => $nextSectionId,
+            'to_section_id' => $sectionId,
+            'transfer_date' => '2026-10-26',
+        ]);
+
+        self::assertSame($branchId, (int) $returnTransfer->branch_id);
+        self::assertSame($academicYearId, (int) $returnTransfer->academic_year_id);
+
+        DB::table('enrollments')
+            ->where('id', $enrollmentId)
+            ->update(['section_id' => $sectionId, 'updated_at' => $now]);
     }
 }
