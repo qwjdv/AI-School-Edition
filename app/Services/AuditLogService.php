@@ -75,30 +75,28 @@ class AuditLogService
         $safe = [];
 
         foreach ($values as $key => $value) {
-            $normalizedKey = strtolower(preg_replace(
-                '/[^a-z0-9]/i',
-                '',
-                preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', (string) $key)
-            ));
+            $tokenizedKey = preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', (string) $key);
+            $segments = preg_split('/[^a-z0-9]+/i', strtolower($tokenizedKey));
+            $segments = $segments ?: [];
+            $normalizedKey = implode('', $segments);
 
             $sensitiveKeys = array_map(
                 static fn (string $sensitiveKey): string => str_replace('_', '', $sensitiveKey),
                 self::SENSITIVE_KEYS
             );
 
-            $segments = preg_split('/[^a-z0-9]+/i', strtolower((string) $key));
-
-            $containsSensitiveKey = false;
-            foreach ($sensitiveKeys as $sensitiveKey) {
-                if (strlen($sensitiveKey) >= 4 && str_contains($normalizedKey, $sensitiveKey)) {
-                    $containsSensitiveKey = true;
+            $compoundSensitiveKeys = ['nationalid', 'identitynumber', 'dateofbirth', 'birthdate'];
+            $containsCompoundSensitiveKey = false;
+            foreach ($compoundSensitiveKeys as $sensitiveKey) {
+                if (str_contains($normalizedKey, $sensitiveKey)) {
+                    $containsCompoundSensitiveKey = true;
                     break;
                 }
             }
 
             if (in_array($normalizedKey, $sensitiveKeys, true)
-                || array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []
-                || $containsSensitiveKey) {
+                || array_intersect($segments, self::SENSITIVE_KEYS) !== []
+                || $containsCompoundSensitiveKey) {
                 continue;
             }
 
