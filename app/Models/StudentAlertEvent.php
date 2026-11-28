@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentAlertEvent extends Model
 {
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                'event' => 'لا يمكن حذف حدث من سجل التنبيه؛ يجب الحفاظ على التسلسل التاريخي.',
+            ]);
+        });
+    }
+
     protected $fillable = [
         'alert_id',
         'actor_user_id',
