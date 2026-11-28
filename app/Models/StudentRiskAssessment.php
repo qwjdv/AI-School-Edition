@@ -5,9 +5,45 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class StudentRiskAssessment extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (self $assessment): void {
+            $enrollment = Enrollment::query()->findOrFail($assessment->enrollment_id);
+
+            if ((int) $assessment->student_id !== (int) $enrollment->student_id) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'تقييم المخاطر يجب أن يتبع الطالب المرتبط بالتسجيل الدراسي.',
+                ]);
+            }
+
+            if (!is_numeric($assessment->risk_score) || $assessment->risk_score < 0 || $assessment->risk_score > 100) {
+                throw ValidationException::withMessages([
+                    'risk_score' => 'درجة المخاطر يجب أن تكون بين صفر و100.',
+                ]);
+            }
+
+            if ($assessment->confidence_score !== null
+                && (!is_numeric($assessment->confidence_score)
+                    || $assessment->confidence_score < 0
+                    || $assessment->confidence_score > 100)) {
+                throw ValidationException::withMessages([
+                    'confidence_score' => 'مؤشر اكتمال البيانات يجب أن يكون بين صفر و100.',
+                ]);
+            }
+
+            if ($assessment->period_start && $assessment->period_end
+                && $assessment->period_start > $assessment->period_end) {
+                throw ValidationException::withMessages([
+                    'period_end' => 'نهاية فترة التقييم يجب ألا تسبق بدايتها.',
+                ]);
+            }
+        });
+    }
+
     protected $fillable = [
         'student_id',
         'enrollment_id',
