@@ -59,19 +59,28 @@ return new class extends Migration
                 $table->dropUnique('student_alert_case_enrollment_unique');
             });
         } else {
-            // Use explicit constraint names for MariaDB/MySQL so the parent
-            // candidate key is no longer referenced before it is removed.
-            Schema::disableForeignKeyConstraints();
-            \Illuminate\Support\Facades\DB::statement(
-                'ALTER TABLE student_interventions DROP FOREIGN KEY intervention_case_alert_enrollment_fk'
-            );
-            \Illuminate\Support\Facades\DB::statement(
-                'ALTER TABLE student_interventions DROP FOREIGN KEY intervention_case_assessment_enrollment_fk'
-            );
-            \Illuminate\Support\Facades\DB::statement(
-                'ALTER TABLE student_alerts DROP FOREIGN KEY student_alert_case_assessment_enrollment_fk'
-            );
-            Schema::enableForeignKeyConstraints();
+            // Remove enrollment-scoped child constraints before their candidate keys.
+            $dropScopedForeignKeys = function (string $child, string $parent): void {
+                $constraints = \\Illuminate\\Support\\Facades\\DB::select(
+                    'SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+                       AND REFERENCED_TABLE_NAME = ?
+                     GROUP BY CONSTRAINT_NAME
+                     HAVING SUM(COLUMN_NAME = \'enrollment_id\') > 0',
+                    [$child, $parent]
+                );
+
+                foreach ($constraints as $constraint) {
+                    $name = str_replace('`', '', $constraint->CONSTRAINT_NAME);
+                    \\Illuminate\\Support\\Facades\\DB::statement(
+                        'ALTER TABLE `'.$child.'` DROP FOREIGN KEY `'.$name.'`'
+                    );
+                }
+            };
+
+            $dropScopedForeignKeys('student_interventions', 'student_alerts');
+            $dropScopedForeignKeys('student_interventions', 'student_risk_assessments');
+            $dropScopedForeignKeys('student_alerts', 'student_risk_assessments');
 
             Schema::table('student_alerts', function (Blueprint $table) {
                 $table->dropUnique('student_alert_case_enrollment_unique');
