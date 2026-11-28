@@ -792,6 +792,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertSame('2026-10-01', $exam->fresh()->exam_date->format('Y-m-d'));
         }
 
+        $exam->exam_date = '2026-10-01';
         $exam->total_marks = 70;
         try {
             $exam->save();
