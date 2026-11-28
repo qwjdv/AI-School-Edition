@@ -34,6 +34,22 @@ class Enrollment extends Model
     protected static function booted(): void
     {
         static::saving(function (self $enrollment): void {
+            if ($enrollment->exists && $enrollment->isDirty('section_id')) {
+                $latestTransfer = EnrollmentTransfer::query()
+                    ->where('enrollment_id', $enrollment->getKey())
+                    ->orderByDesc('transfer_date')
+                    ->orderByDesc('id')
+                    ->first();
+
+                if (!$latestTransfer
+                    || (int) $latestTransfer->from_section_id !== (int) $enrollment->getOriginal('section_id')
+                    || (int) $latestTransfer->to_section_id !== (int) $enrollment->section_id) {
+                    throw ValidationException::withMessages([
+                        'section_id' => 'يجب تغيير شعبة التسجيل من خلال خدمة النقل حتى يتم حفظ سجل الانتقال.',
+                    ]);
+                }
+            }
+
             if (!$enrollment->exists || $enrollment->isDirty('student_id')) {
                 $enrollment->branch_id = Student::query()
                     ->whereKey($enrollment->student_id)

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Enrollment;
+use App\Models\Section;
 use App\Models\User;
 use App\Services\EnrollmentTransferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -159,6 +160,53 @@ class EnrollmentTransferServiceTest extends TestCase
             self::assertSame($scope['target_section'], (int) Enrollment::query()
                 ->findOrFail($scope['enrollment'])->section_id);
             $this->assertDatabaseCount('enrollment_transfers', 1);
+        }
+    }
+
+    public function test_direct_section_change_is_rejected_without_transfer_history(): void
+    {
+        $scope = $this->school();
+        $enrollment = Enrollment::query()->findOrFail($scope['enrollment']);
+
+        try {
+            $enrollment->update(['section_id' => $scope['target_section']]);
+            self::fail('يجب منع تغيير الشعبة دون سجل انتقال.');
+        } catch (ValidationException) {
+            self::assertSame($scope['current_section'], (int) $enrollment->fresh()->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 0);
+        }
+    }
+
+    public function test_section_capacity_cannot_be_reduced_below_active_enrollments(): void
+    {
+        $scope = $this->school();
+        $now = now();
+        $student = DB::table('students')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'student_no' => 'ST-'.uniqid(),
+            'full_name' => 'Second Capacity Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('enrollments')->insert([
+            'student_id' => $student,
+            'branch_id' => $scope['branch'],
+            'section_id' => $scope['current_section'],
+            'academic_year_id' => $scope['academic_year'],
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        try {
+            Section::query()->findOrFail($scope['current_section'])->update(['capacity' => 1]);
+            self::fail('يجب منع خفض السعة دون عدد التسجيلات النشطة.');
+        } catch (ValidationException) {
+            self::assertSame(30, (int) Section::query()->findOrFail($scope['current_section'])->capacity);
         }
     }
 
