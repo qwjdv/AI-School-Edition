@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TransportVehicle extends Model
 {
@@ -13,6 +15,34 @@ class TransportVehicle extends Model
     protected function casts(): array
     {
         return ['capacity' => 'integer'];
+    }
+
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options): bool {
+            if ($this->exists) {
+                self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            if ((int) $this->capacity < 1) {
+                throw ValidationException::withMessages(['capacity' => 'سعة المركبة يجب أن تكون أكبر من صفر.']);
+            }
+
+            $activeAssignments = StudentTransportAssignment::query()
+                ->where('vehicle_id', $this->getKey())
+                ->where('status', 'active')
+                ->count();
+
+            if ((int) $this->capacity < $activeAssignments) {
+                throw ValidationException::withMessages(['capacity' => 'لا يمكن خفض سعة المركبة إلى أقل من عدد الطلاب المسندين إليها.']);
+            }
+
+            if ($this->status !== 'active' && $activeAssignments > 0) {
+                throw ValidationException::withMessages(['status' => 'أوقف أو انقل تكليفات الطلاب النشطة قبل تعطيل المركبة.']);
+            }
+
+            return parent::save($options);
+        });
     }
 
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
