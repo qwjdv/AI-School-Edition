@@ -218,10 +218,49 @@ class AcademicIntegrityService
                     $query->whereDate('attendance_records.attendance_date', '<', $start)
                         ->orWhereDate('attendance_records.attendance_date', '>', $end);
                 })->exists();
+            $hasOutOfRangeTransfers = DB::table('enrollment_transfers')
+                ->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('transfer_date', '<', $start)->orWhereDate('transfer_date', '>', $end);
+                })->exists();
+            $hasOutOfRangeBehavior = DB::table('student_behavior_records')
+                ->join('enrollments', 'enrollments.id', '=', 'student_behavior_records.enrollment_id')
+                ->where('enrollments.academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('student_behavior_records.observed_at', '<', $start)
+                        ->orWhereDate('student_behavior_records.observed_at', '>', $end);
+                })->exists();
+            $hasOutOfRangeTransport = DB::table('student_transport_assignments')
+                ->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('start_date', '<', $start)
+                        ->orWhereDate('start_date', '>', $end)
+                        ->orWhere(function ($nested) use ($end) {
+                            $nested->whereNotNull('end_date')->whereDate('end_date', '>', $end);
+                        });
+                })->exists();
+            $hasOutOfRangeTimetable = DB::table('timetable_entries')
+                ->join('teaching_assignments', 'teaching_assignments.id', '=', 'timetable_entries.teaching_assignment_id')
+                ->where('teaching_assignments.academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->where(function ($nested) use ($start, $end) {
+                        $nested->whereNotNull('effective_from')
+                            ->where(function ($range) use ($start, $end) {
+                                $range->whereDate('effective_from', '<', $start)->orWhereDate('effective_from', '>', $end);
+                            });
+                    })->orWhere(function ($nested) use ($start, $end) {
+                        $nested->whereNotNull('effective_until')
+                            ->where(function ($range) use ($start, $end) {
+                                $range->whereDate('effective_until', '<', $start)->orWhereDate('effective_until', '>', $end);
+                            });
+                    });
+                })->exists();
 
-            if ($hasOutOfRangeTerms || $hasOutOfRangeEnrollments || $hasOutOfRangeExams || $hasOutOfRangeAttendance) {
+            if ($hasOutOfRangeTerms || $hasOutOfRangeEnrollments || $hasOutOfRangeExams
+                || $hasOutOfRangeAttendance || $hasOutOfRangeTransfers || $hasOutOfRangeBehavior
+                || $hasOutOfRangeTransport || $hasOutOfRangeTimetable) {
                 throw ValidationException::withMessages([
-                    'end_date' => 'لا يمكن تغيير حدود السنة الدراسية بما يجعل فصولًا أو تسجيلات أو اختبارات أو سجلات حضور موجودة خارجها.',
+                    'end_date' => 'لا يمكن تغيير حدود السنة الدراسية بما يجعل سجلاتها الأكاديمية أو الحضور أو النقل أو السلوك أو الجداول الموجودة خارجها.',
                 ]);
             }
         }
@@ -308,12 +347,14 @@ class AcademicIntegrityService
         $academicYear = $assignment->academicYear;
         if ($academicYear) {
             if (!empty($validated['effective_from'])
-                && $validated['effective_from'] < $academicYear->start_date->format('Y-m-d')) {
-                $errors['effective_from'] = 'بداية صلاحية الجدول تسبق بداية السنة الدراسية.';
+                && ($validated['effective_from'] < $academicYear->start_date->format('Y-m-d')
+                    || $validated['effective_from'] > $academicYear->end_date->format('Y-m-d'))) {
+                $errors['effective_from'] = 'بداية صلاحية الجدول يجب أن تقع داخل السنة الدراسية.';
             }
             if (!empty($validated['effective_until'])
-                && $validated['effective_until'] > $academicYear->end_date->format('Y-m-d')) {
-                $errors['effective_until'] = 'نهاية صلاحية الجدول تتجاوز نهاية السنة الدراسية.';
+                && ($validated['effective_until'] < $academicYear->start_date->format('Y-m-d')
+                    || $validated['effective_until'] > $academicYear->end_date->format('Y-m-d'))) {
+                $errors['effective_until'] = 'نهاية صلاحية الجدول يجب أن تقع داخل السنة الدراسية.';
             }
         }
 
