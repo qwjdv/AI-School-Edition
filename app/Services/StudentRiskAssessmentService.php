@@ -37,7 +37,8 @@ class StudentRiskAssessmentService
             ->where('status', 'graded')
             ->whereHas('exam', function ($query) use ($start, $end) {
                 $query->whereBetween('exam_date', [$start->toDateString(), $end->toDateString()])
-                    ->where('total_marks', '>', 0);
+                    ->where('total_marks', '>', 0)
+                    ->where('status', 'completed');
             })
             ->get()
             ->filter(fn ($grade) => $grade->exam && (float) $grade->exam->total_marks > 0)
