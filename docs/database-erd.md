@@ -395,9 +395,12 @@ The migrations and model hooks currently enforce these core rules:
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
 - A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Transfers are date-ordered; two transfers for the same enrollment cannot share a date.
-- Academic-year and term date ranges are validated when saved. Exams must fall inside both ranges. Attendance must fall inside the enrollment's year and cannot have check-out earlier than check-in.
-- A student cannot have more than one active transport assignment for an enrollment. A physical library copy cannot have more than one active loan.
-- Active enrollments are checked against section capacity while the section row is locked; transfers also lock their source and target sections.
+- Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, and attendance records prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
+- Attendance and enrollment-linked behavior observations must fall within the enrollment's academic-year period; both are rejected when dated before the student's enrollment. Attendance also cannot have check-out earlier than check-in.
+- Enrollment transfers must fall within the academic-year period, occur after enrollment, and use strictly increasing dates; two transfers for the same enrollment cannot share a date.
+- A student cannot have more than one active transport assignment for an enrollment. Active assignments require an active route and vehicle, a valid stop, an in-year date range, and available vehicle capacity. Vehicle capacity cannot be reduced below active assignments, and a route or vehicle cannot be deactivated while active assignments remain.
+- A physical library copy cannot have more than one active loan. Loan writes lock the copy and synchronize its state with borrowed/returned/lost loans; lost or damaged copies cannot be borrowed.
+- Active enrollments are checked against section capacity while the section row is locked; section capacity changes use the same lock and cannot be reduced below active enrollment count. Transfers also lock their source and target sections.
 - Timetable writes lock the branch and teacher before checking overlaps, serializing competing writes. Only active entries with intersecting effective dates conflict.
 - Timetable history may reuse a weekly slot after the earlier entry is inactive or outside its effective period.
 
@@ -405,11 +408,6 @@ The migrations and model hooks currently enforce these core rules:
 
 Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
 
-- Validate active transport assignments against route/vehicle status, vehicle capacity, and the enrollment's valid date range.
-- Synchronize a library copy's status with its active loan; prevent borrowing copies marked lost or damaged.
-- Prevent reducing a section's capacity below its active enrollment count; the enrollment write path locks the section, but section capacity updates are not yet coordinated with that lock.
-- Preserve existing child-record date validity when an academic-year or term date range is shortened; current model validation checks the new range but does not revalidate all existing dependent records.
-- Require section changes on an existing enrollment to go through the transfer workflow; direct Eloquent updates to `section_id` can bypass transfer-history creation.
 - Role-scope consistency between a role's declared scope and a user-role assignment. Permission evaluation filters mismatched scopes, but the database does not currently have a cross-table constraint for this rule.
 
 These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks protect Eloquent writes; direct SQL writes bypass those hooks and should be limited to migrations and controlled maintenance.
@@ -417,7 +415,7 @@ These are service-layer responsibilities to complete before exposing the corresp
 ## Data-model decisions
 
 - Attendance is stored against the enrollment, not a separate section column. A section-specific historical report derives the student's section from the dated transfer history.
-- Behavior observations may be linked to an enrollment or recorded as general student observations. The risk assessment currently uses enrollment-linked observations only.
+- Behavior observations may be linked to an enrollment or recorded as general student observations. Enrollment-linked observations are date-validated against the enrollment and its academic year; the risk assessment currently uses enrollment-linked observations only.
 - Soft-deleting a guardian does not physically remove guardian-student pivot history; access queries must continue to respect the guardian's active/deleted state.
 
 ## Verification
