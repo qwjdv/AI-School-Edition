@@ -86,6 +86,54 @@ class EnrollmentTransferServiceTest extends TestCase
         }
     }
 
+    public function test_future_transfer_date_is_rejected_without_partial_changes(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+
+        try {
+            app(EnrollmentTransferService::class)->transfer(
+                Enrollment::query()->findOrFail($scope['enrollment']),
+                $scope['target_section'],
+                now()->addDay()->toDateString(),
+                $actor->id
+            );
+            self::fail('يجب رفض تاريخ نقل مستقبلي لأن النقل يطبق فوراً.');
+        } catch (ValidationException) {
+            self::assertSame($scope['current_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 0);
+        }
+    }
+
+    public function test_transfer_date_cannot_go_back_before_a_previous_transfer(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+        $service = app(EnrollmentTransferService::class);
+
+        $service->transfer(
+            Enrollment::query()->findOrFail($scope['enrollment']),
+            $scope['target_section'],
+            '2026-10-01',
+            $actor->id
+        );
+
+        try {
+            $service->transfer(
+                Enrollment::query()->findOrFail($scope['enrollment']),
+                $scope['current_section'],
+                '2026-09-30',
+                $actor->id
+            );
+            self::fail('يجب منع تاريخ انتقال يسبق الانتقال السابق.');
+        } catch (ValidationException) {
+            self::assertSame($scope['target_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 1);
+        }
+    }
+
     private function school(): array
     {
         $now = now();
