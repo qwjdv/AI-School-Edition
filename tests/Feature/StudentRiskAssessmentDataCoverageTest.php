@@ -784,6 +784,29 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertSame($sectionId, (int) $grade->section_id);
         self::assertSame($academicYearId, (int) $grade->academic_year_id);
 
+        $exam->exam_date = '2026-10-24';
+        try {
+            $exam->save();
+            self::fail('يجب منع تغيير تاريخ اختبار بعد تسجيل درجات مرتبطة به.');
+        } catch (ValidationException) {
+            self::assertSame('2026-10-01', $exam->fresh()->exam_date->format('Y-m-d'));
+        }
+
+        $exam->total_marks = 70;
+        try {
+            $exam->save();
+            self::fail('يجب منع خفض الدرجة النهائية إلى أقل من درجة مسجلة.');
+        } catch (ValidationException) {
+            self::assertSame('100.00', $exam->fresh()->total_marks);
+        }
+
+        try {
+            DB::table('exams')->where('id', $exam->id)->update(['exam_date' => '2026-10-24']);
+            self::fail('يجب أن تمنع قاعدة البيانات تغيير تاريخ الاختبار مباشرة بعد تسجيل الدرجات.');
+        } catch (QueryException) {
+            self::assertSame('2026-10-01', DB::table('exams')->where('id', $exam->id)->value('exam_date'));
+        }
+
         $grade->marks_obtained = 101;
         try {
             $grade->save();
