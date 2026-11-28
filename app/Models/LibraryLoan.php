@@ -30,7 +30,7 @@ class LibraryLoan extends Model
             throw ValidationException::withMessages(['status' => 'تواريخ الإعارة أو حالتها غير متوافقة.']);
         }
 
-        return DB::transaction(function () use ($options): bool {
+        return DB::transaction(function () use ($options, $loanDate): bool {
             if ($this->exists && $this->isDirty('copy_id')) {
                 throw ValidationException::withMessages([
                     'copy_id' => 'لا يمكن تغيير نسخة الكتاب بعد إنشاء سجل الإعارة؛ أنشئ سجلًا جديدًا بعد إرجاع النسخة.',
