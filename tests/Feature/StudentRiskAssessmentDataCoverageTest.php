@@ -613,6 +613,67 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ]);
 
         self::assertSame($nextSectionId, (int) $postTransferGrade->section_id);
+        // A grade may still be entered for a documented previous section after the transfer.
+        $historicalExam = Exam::create([
+            'institution_id' => $institutionId,
+            'section_id' => $sectionId,
+            'subject_id' => $subjectId,
+            'academic_year_id' => $academicYearId,
+            'term_id' => $termId,
+            'name' => 'Historical-section Test',
+            'exam_type' => 'monthly',
+            'exam_date' => '2026-10-24',
+            'total_marks' => 100,
+            'passing_marks' => 50,
+            'status' => 'completed',
+        ]);
+        Grade::create([
+            'exam_id' => $historicalExam->id,
+            'enrollment_id' => $enrollmentId,
+            'marks_obtained' => 72,
+            'status' => 'graded',
+        ]);
+
+        // A same-branch section with no enrollment or transfer history must be rejected.
+        $unrelatedSectionId = DB::table('sections')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'class_id' => $classId,
+            'academic_year_id' => $academicYearId,
+            'name' => 'C',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $unrelatedExam = Exam::create([
+            'institution_id' => $institutionId,
+            'section_id' => $unrelatedSectionId,
+            'subject_id' => $subjectId,
+            'academic_year_id' => $academicYearId,
+            'term_id' => $termId,
+            'name' => 'Unrelated-section Test',
+            'exam_type' => 'monthly',
+            'exam_date' => '2026-10-27',
+            'total_marks' => 100,
+            'passing_marks' => 50,
+            'status' => 'completed',
+        ]);
+        try {
+            Grade::create([
+                'exam_id' => $unrelatedExam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => 70,
+                'status' => 'graded',
+            ]);
+            self::fail('يجب منع تسجيل درجة في شعبة لم يدرس فيها الطالب ولم تظهر في سجل نقله.');
+        } catch (ValidationException) {
+            self::assertDatabaseMissing('grades', [
+                'exam_id' => $unrelatedExam->id,
+                'enrollment_id' => $enrollmentId,
+            ]);
+        }
+
         self::assertDatabaseHas('grades', [
             'exam_id' => $postTransferExam->id,
             'enrollment_id' => $enrollmentId,
