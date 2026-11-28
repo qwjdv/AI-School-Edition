@@ -19,6 +19,17 @@ class LibraryLoan extends Model
 
     public function save(array $options = []): bool
     {
+        $loanDate = $this->loan_date ? Carbon::parse($this->loan_date) : null;
+        $dueDate = $this->due_date ? Carbon::parse($this->due_date) : null;
+        $returnedAt = $this->returned_at ? Carbon::parse($this->returned_at) : null;
+
+        if (($loanDate && $dueDate && $dueDate->lt($loanDate))
+            || ($returnedAt && $loanDate && $returnedAt->lt($loanDate))
+            || (($this->status === 'returned') !== (bool) $returnedAt)
+            || !in_array($this->status, ['borrowed', 'returned', 'lost'], true)) {
+            throw ValidationException::withMessages(['status' => 'تواريخ الإعارة أو حالتها غير متوافقة.']);
+        }
+
         return DB::transaction(function () use ($options): bool {
             if ($this->exists && $this->isDirty('copy_id')) {
                 throw ValidationException::withMessages([
