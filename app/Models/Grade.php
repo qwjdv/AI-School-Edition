@@ -39,11 +39,11 @@ class Grade extends Model
                 ]);
             }
 
-            if (($grade->status ?? 'graded') === 'graded'
-                && ((float) $grade->marks_obtained < 0
-                    || (float) $grade->marks_obtained > (float) $exam->total_marks)) {
+            if (!is_numeric($grade->marks_obtained)
+                || (float) $grade->marks_obtained < 0
+                || (float) $grade->marks_obtained > (float) $exam->total_marks) {
                 throw ValidationException::withMessages([
-                    'marks_obtained' => 'يجب أن تكون الدرجة بين صفر والدرجة النهائية للاختبار.',
+                    'marks_obtained' => 'يجب أن تكون الدرجة رقمية وبين صفر والدرجة النهائية للاختبار، مهما كانت حالة الدرجة.',
                 ]);
             }
 
