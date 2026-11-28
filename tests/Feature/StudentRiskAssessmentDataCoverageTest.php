@@ -51,6 +51,15 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        $invalidYear = AcademicYear::query()->findOrFail($academicYearId);
+        $invalidYear->end_date = '2026-08-31';
+        try {
+            $invalidYear->save();
+            self::fail('يجب رفض سنة دراسية ينتهي تاريخها قبل تاريخ بدايتها.');
+        } catch (ValidationException) {
+            self::assertSame('2027-06-30', $invalidYear->fresh()->end_date->format('Y-m-d'));
+        }
+
         $classId = DB::table('classes')->insertGetId([
             'institution_id' => $institutionId,
             'name' => 'Grade One',
@@ -172,6 +181,36 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        try {
+            AttendanceRecord::create([
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2027-07-01',
+                'status' => 'present',
+            ]);
+            self::fail('يجب رفض حضور يقع خارج حدود السنة الدراسية للتسجيل.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('attendance_records', [
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2027-07-01',
+            ]);
+        }
+
+        try {
+            AttendanceRecord::create([
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2026-10-04',
+                'status' => 'present',
+                'check_in' => '10:00:00',
+                'check_out' => '09:00:00',
+            ]);
+            self::fail('يجب رفض وقت انصراف يسبق وقت الحضور.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('attendance_records', [
+                'enrollment_id' => $enrollmentId,
+                'attendance_date' => '2026-10-04',
+            ]);
+        }
 
         $recoveredAssessment = app(StudentRiskAssessmentService::class)->assess(
             app(\App\Models\Enrollment::class)->findOrFail($enrollmentId),
@@ -429,6 +468,21 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'start_date' => '2026-09-01', 'end_date' => '2026-12-31',
             'is_current' => true, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
         ]);
+        try {
+            Term::create([
+                'academic_year_id' => $academicYearId,
+                'name' => 'Out of range term',
+                'term_number' => 2,
+                'start_date' => '2026-08-31',
+                'end_date' => '2026-12-31',
+                'is_current' => false,
+                'status' => 'planned',
+            ]);
+            self::fail('يجب رفض فصل دراسي يبدأ قبل بداية السنة الدراسية.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('terms', ['name' => 'Out of range term']);
+        }
+
         $exam = Exam::create([
             'institution_id' => $institutionId, 'section_id' => $sectionId,
             'subject_id' => $subjectId, 'academic_year_id' => $academicYearId,
@@ -436,6 +490,24 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'exam_date' => '2026-10-01', 'total_marks' => 100, 'passing_marks' => 50,
             'status' => 'completed',
         ]);
+        try {
+            Exam::create([
+                'institution_id' => $institutionId,
+                'section_id' => $sectionId,
+                'subject_id' => $subjectId,
+                'academic_year_id' => $academicYearId,
+                'term_id' => $termId,
+                'name' => 'Outside academic period',
+                'exam_type' => 'monthly',
+                'exam_date' => '2027-07-01',
+                'total_marks' => 100,
+                'passing_marks' => 50,
+            ]);
+            self::fail('يجب رفض اختبار يقع خارج حدود السنة والفصل الدراسي.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('exams', ['name' => 'Outside academic period']);
+        }
+
         try {
             Exam::create([
                 'institution_id' => $institutionId, 'section_id' => $sectionId,
