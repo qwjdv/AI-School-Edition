@@ -28,10 +28,12 @@ class TransportVehicle extends Model
                 throw ValidationException::withMessages(['capacity' => 'سعة المركبة يجب أن تكون أكبر من صفر.']);
             }
 
-            $activeAssignments = StudentTransportAssignment::query()
-                ->where('vehicle_id', $this->getKey())
-                ->where('status', 'active')
-                ->count();
+            $activeAssignments = $this->exists
+                ? StudentTransportAssignment::query()
+                    ->where('vehicle_id', $this->getKey())
+                    ->where('status', 'active')
+                    ->count()
+                : 0;
 
             if ((int) $this->capacity < $activeAssignments) {
                 throw ValidationException::withMessages(['capacity' => 'لا يمكن خفض سعة المركبة إلى أقل من عدد الطلاب المسندين إليها.']);
