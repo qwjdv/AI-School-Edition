@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
+use App\Models\EnrollmentTransfer;
 use App\Models\Exam;
 use App\Models\Section;
 use App\Models\TeachingAssignment;
@@ -84,8 +85,16 @@ class AcademicIntegrityService
         if ((float) $validated['marks_obtained'] > (float) $exam->total_marks) {
             $errors['marks_obtained'] = 'الدرجة المدخلة لا يمكن أن تتجاوز الدرجة النهائية للاختبار.';
         }
-        if ((int) $enrollment->section_id !== (int) $exam->section_id) {
-            $errors['enrollment_id'] = 'لا يمكن رصد درجة لطالب غير مسجل في شعبة الاختبار.';
+        $sectionIsCurrent = (int) $enrollment->section_id === (int) $exam->section_id;
+        $sectionIsHistorical = EnrollmentTransfer::query()
+            ->where('enrollment_id', $enrollment->id)
+            ->where(fn ($query) => $query
+                ->where('from_section_id', $exam->section_id)
+                ->orWhere('to_section_id', $exam->section_id))
+            ->exists();
+
+        if (!$sectionIsCurrent && !$sectionIsHistorical) {
+            $errors['enrollment_id'] = 'لا يمكن رصد درجة في شعبة الطالب الحالية أو إحدى شعبه المسجلة في سجل النقل.';
         }
         if ((int) $enrollment->academic_year_id !== (int) $exam->academic_year_id) {
             $errors['enrollment_id'] = 'تسجيل الطالب لا يتبع السنة الدراسية للاختبار.';
