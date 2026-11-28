@@ -500,6 +500,15 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'start_date' => '2026-09-01', 'end_date' => '2026-12-31',
             'is_current' => true, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
         ]);
+
+        try {
+            $yearWithDependentTerm = AcademicYear::query()->findOrFail($academicYearId);
+            $yearWithDependentTerm->end_date = '2026-10-15';
+            $yearWithDependentTerm->save();
+            self::fail('يجب منع تقليص السنة الدراسية بما يخرج فصلًا دراسيًا موجودًا عن حدودها.');
+        } catch (ValidationException) {
+            self::assertSame('2027-06-30', AcademicYear::query()->findOrFail($academicYearId)->end_date->format('Y-m-d'));
+        }
         try {
             Term::create([
                 'academic_year_id' => $academicYearId,
@@ -522,6 +531,15 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'exam_date' => '2026-10-01', 'total_marks' => 100, 'passing_marks' => 50,
             'status' => 'completed',
         ]);
+
+        try {
+            $shortenedTerm = Term::query()->findOrFail($termId);
+            $shortenedTerm->end_date = '2026-09-30';
+            $shortenedTerm->save();
+            self::fail('يجب منع تقليص الفصل الدراسي بما يخرج اختبارًا مسجلًا عن حدوده.');
+        } catch (ValidationException) {
+            self::assertSame('2026-12-31', Term::query()->findOrFail($termId)->end_date->format('Y-m-d'));
+        }
         try {
             Exam::create([
                 'institution_id' => $institutionId,
