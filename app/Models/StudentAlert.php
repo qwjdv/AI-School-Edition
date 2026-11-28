@@ -32,15 +32,9 @@ class StudentAlert extends Model
                 ]);
             }
 
-            if ($enrollment && $assessment && (int) $assessment->enrollment_id !== (int) $enrollment->id) {
+            if ($assessment && (!$enrollment || (int) $assessment->enrollment_id !== (int) $enrollment->id)) {
                 throw ValidationException::withMessages([
-                    'risk_assessment_id' => 'تقييم المخاطر لا يتبع التسجيل الدراسي المرتبط بالتنبيه.',
-                ]);
-            }
-
-            if (!$enrollment && $assessment && $alert->enrollment_id !== null) {
-                throw ValidationException::withMessages([
-                    'enrollment_id' => 'التسجيل الدراسي المرتبط بالتنبيه غير صالح.',
+                    'risk_assessment_id' => 'تقييم المخاطر يجب أن يتبع التسجيل الدراسي المرتبط بالتنبيه نفسه.',
                 ]);
             }
         });
