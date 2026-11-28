@@ -126,6 +126,52 @@ class TransportLibraryIntegrityTest extends TestCase
         }
     }
 
+    public function test_active_transport_assignment_history_cannot_be_deleted(): void
+    {
+        $scope = $this->school();
+        $assignment = StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+
+        $this->expectException(ValidationException::class);
+        $assignment->delete();
+    }
+
+    public function test_library_loan_history_cannot_be_deleted(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'KEEP-'.uniqid(),
+            'status' => 'available',
+        ]);
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+
+        try {
+            $loan->delete();
+            self::fail('يجب منع حذف سجل الإعارة للحفاظ على حالة النسخة وسجلها التاريخي.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('library_loans', ['id' => $loan->id]);
+            self::assertSame('loaned', $copy->fresh()->status);
+        }
+    }
+
     public function test_library_loan_date_must_fall_within_enrollment_academic_year(): void
     {
         $scope = $this->school();
