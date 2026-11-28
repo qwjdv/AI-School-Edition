@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Exam;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\TimetableEntry;
@@ -134,6 +135,47 @@ class AcademicIntegrityService
             || (int) $student->institution_id !== (int) $branch->institution_id
             || (int) $student->branch_id !== (int) $branch->id) {
             $errors['enrollment_id'] = 'بيانات الطالب والشعبة لا تتبع المؤسسة والفرع نفسيهما.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $validated;
+    }
+
+    public function validateEnrollment(array $data): array
+    {
+        $validated = Validator::make($data, [
+            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'enrollment_date' => ['required', 'date'],
+            'status' => ['required', 'in:active,completed,withdrawn,transferred'],
+        ])->validate();
+
+        $student = Student::findOrFail($validated['student_id']);
+        $section = Section::with(['branch', 'academicYear'])->findOrFail($validated['section_id']);
+        $year = AcademicYear::findOrFail($validated['academic_year_id']);
+        $date = date('Y-m-d', strtotime($validated['enrollment_date']));
+        $errors = [];
+
+        if (!$section->is_active) {
+            $errors['section_id'] = 'لا يمكن تسجيل طالب في شعبة غير نشطة.';
+        }
+        if ((int) $section->academic_year_id !== (int) $year->id) {
+            $errors['academic_year_id'] = 'السنة الدراسية لا تطابق سنة الشعبة.';
+        }
+        if (!$section->branch
+            || (int) $student->branch_id !== (int) $section->branch_id
+            || (int) $student->institution_id !== (int) $section->branch->institution_id) {
+            $errors['student_id'] = 'الطالب والشعبة يجب أن يتبعا الفرع والمؤسسة نفسيهما.';
+        }
+        if ($date < $year->start_date->format('Y-m-d') || $date > $year->end_date->format('Y-m-d')) {
+            $errors['enrollment_date'] = 'تاريخ التسجيل يجب أن يقع داخل حدود السنة الدراسية.';
+        }
+        if ((int) $section->capacity < 1) {
+            $errors['section_id'] = 'السعة الاستيعابية للشعبة يجب أن تكون أكبر من صفر.';
         }
 
         if ($errors !== []) {

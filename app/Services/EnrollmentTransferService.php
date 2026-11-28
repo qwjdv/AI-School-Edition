@@ -48,12 +48,21 @@ class EnrollmentTransferService
                 ]);
             }
 
-            $currentSection = Section::query()
+            $lockedSections = Section::query()
+                ->whereIn('id', [$enrollment->section_id, $data['target_section_id']])
+                ->orderBy('id')
                 ->lockForUpdate()
-                ->findOrFail($enrollment->section_id);
-            $targetSection = Section::query()
-                ->lockForUpdate()
-                ->findOrFail($data['target_section_id']);
+                ->get()
+                ->keyBy('id');
+
+            $currentSection = $lockedSections->get($enrollment->section_id);
+            $targetSection = $lockedSections->get($data['target_section_id']);
+
+            if (!$currentSection || !$targetSection) {
+                throw ValidationException::withMessages([
+                    'target_section_id' => 'تعذر العثور على الشعبة الحالية أو المستهدفة.',
+                ]);
+            }
 
             if ((int) $targetSection->id === (int) $currentSection->id) {
                 throw ValidationException::withMessages([
