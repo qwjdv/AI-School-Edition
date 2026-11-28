@@ -30,7 +30,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('student_risk_assessments', function (Blueprint $table) {
-            $table->dropForeign('risk_assessments_student_enrollment_fk');
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->dropForeign(['student_id', 'enrollment_id']);
+            } else {
+                $table->dropForeign('risk_assessments_student_enrollment_fk');
+            }
         });
 
         Schema::table('enrollments', function (Blueprint $table) {
