@@ -20,6 +20,8 @@ erDiagram
     BRANCHES ||--o{ STAFF : employs
 
     USERS ||--o{ USER_ROLES : receives
+    USERS ||--o{ GUARDIANS : account
+    USERS ||--o| STAFF : account
     ROLES ||--o{ USER_ROLES : assigned
     ROLES ||--o{ ROLE_PERMISSIONS : grants
     PERMISSIONS ||--o{ ROLE_PERMISSIONS : included
@@ -238,14 +240,19 @@ erDiagram
         unsignedTinyInteger risk_score
         string risk_level
         decimal confidence_score
+        date period_start
+        date period_end
         json indicators
         timestamp assessed_at
+        bigint reviewed_by FK
     }
     STUDENT_ALERTS {
         bigint id PK
         bigint student_id FK
         bigint enrollment_id FK
         bigint risk_assessment_id FK
+        bigint recipient_user_id FK
+        bigint assigned_to FK
         string category
         string severity
         string status
@@ -256,7 +263,7 @@ erDiagram
         bigint alert_id FK
         bigint actor_user_id FK
         string event_type
-        json payload
+        json metadata
     }
     STUDENT_INTERVENTIONS {
         bigint id PK
@@ -268,6 +275,8 @@ erDiagram
         string status
         bigint assigned_to FK
         bigint created_by FK
+        datetime due_at
+        datetime completed_at
     }
     STUDENT_BEHAVIOR_RECORDS {
         bigint id PK
