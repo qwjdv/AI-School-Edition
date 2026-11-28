@@ -24,7 +24,7 @@ class Role extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'user_roles')
+        return $this->belongsToMany(User::class, 'user_roles')->using(UserRole::class)
             ->withPivot(['institution_id', 'branch_id'])
             ->withTimestamps();
     }
