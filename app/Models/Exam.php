@@ -20,6 +20,18 @@ class Exam extends Model
                     'total_marks' => 'الدرجة النهائية يجب أن تكون أكبر من صفر، ودرجة النجاح بين صفر والدرجة النهائية.',
                 ]);
             }
+
+            app(\App\Services\AcademicIntegrityService::class)->validateExam([
+                'institution_id' => $exam->institution_id,
+                'section_id' => $exam->section_id,
+                'subject_id' => $exam->subject_id,
+                'academic_year_id' => $exam->academic_year_id,
+                'term_id' => $exam->term_id,
+                'name' => $exam->name,
+                'exam_date' => $exam->exam_date,
+                'total_marks' => $exam->total_marks,
+                'passing_marks' => $exam->passing_marks,
+            ]);
         });
     }
 
