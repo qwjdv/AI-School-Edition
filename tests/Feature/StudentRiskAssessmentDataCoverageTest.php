@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Enrollment;
+use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
 use App\Models\Term;
@@ -132,6 +134,33 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         DB::table('enrollments')
             ->where('id', $enrollmentId)
             ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
+
+        DB::table('sections')->where('id', $nextSectionId)->update(['capacity' => 1]);
+        $secondStudentId = DB::table('students')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'student_no' => 'ST-002',
+            'full_name' => 'Second Student',
+            'gender' => 'female',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        try {
+            Enrollment::create([
+                'student_id' => $secondStudentId,
+                'section_id' => $nextSectionId,
+                'academic_year_id' => $academicYearId,
+                'enrollment_date' => '2026-10-04',
+                'status' => 'active',
+            ]);
+            self::fail('يجب رفض تسجيل طالب جديد عندما تكون الشعبة ممتلئة.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('enrollments', [
+                'student_id' => $secondStudentId,
+                'academic_year_id' => $academicYearId,
+            ]);
+        }
 
         DB::table('student_behavior_records')->insert([
             'student_id' => $studentId,
@@ -611,6 +640,29 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
         $this->assertDatabaseCount('timetable_entries', 2);
+
+        TimetableEntry::create([
+            'teaching_assignment_id' => $assignmentId,
+            'section_id' => $sectionId,
+            'day_of_week' => 2,
+            'starts_at' => '10:00:00',
+            'ends_at' => '10:45:00',
+            'is_active' => true,
+        ]);
+        DB::table('staff')->where('id', $teacherId)->update(['employment_status' => 'inactive']);
+        try {
+            TimetableEntry::create([
+                'teaching_assignment_id' => $assignmentId,
+                'section_id' => $sectionId,
+                'day_of_week' => 3,
+                'starts_at' => '10:00:00',
+                'ends_at' => '10:45:00',
+                'is_active' => true,
+            ]);
+            self::fail('يجب منع إنشاء جدول نشط لمعلم غير نشط.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('timetable_entries', 3);
+        }
 
         // Verify attendance ratios and the comparison of recent grades with earlier results.
         DB::table('attendance_records')->insert([
