@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Enrollment;
+use App\Models\StudentRiskAssessment;
 use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
@@ -108,6 +109,32 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        $validAssessmentData = [
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'risk_level' => 'low',
+            'risk_score' => 10,
+            'confidence_score' => 50,
+            'period_start' => '2026-09-01',
+            'period_end' => '2026-09-30',
+            'model_version' => 'test',
+            'assessed_at' => '2026-09-30 23:59:00',
+        ];
+
+        foreach ([
+            array_merge($validAssessmentData, ['student_id' => $studentId + 999]),
+            array_merge($validAssessmentData, ['risk_score' => 101]),
+            array_merge($validAssessmentData, ['confidence_score' => 100.01]),
+            array_merge($validAssessmentData, ['period_start' => '2026-10-01', 'period_end' => '2026-09-30']),
+        ] as $invalidAssessment) {
+            try {
+                StudentRiskAssessment::create($invalidAssessment);
+                self::fail('يجب رفض بيانات تقييم مخاطر غير متوافقة أو خارج النطاق.');
+            } catch (ValidationException) {
+                self::assertDatabaseCount('student_risk_assessments', 0);
+            }
+        }
 
         try {
             StudentBehaviorRecord::create([
