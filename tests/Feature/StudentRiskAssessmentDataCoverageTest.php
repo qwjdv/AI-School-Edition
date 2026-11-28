@@ -170,6 +170,28 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             $this->assertDatabaseHas('student_alert_events', ['id' => $alertEvent->id]);
         }
 
+        $alertEvent->note = 'Changed event';
+        try {
+            $alertEvent->save();
+            self::fail('يجب منع تعديل حدث محفوظ في سجل التنبيه.');
+        } catch (ValidationException) {
+            $this->assertSame('Initial alert event', $alertEvent->fresh()->note);
+        }
+
+        try {
+            DB::table('student_alert_events')->where('id', $alertEvent->id)->update(['note' => 'Direct SQL update']);
+            self::fail('يجب أن تمنع قاعدة البيانات تعديل أحداث التنبيه مباشرة.');
+        } catch (QueryException) {
+            $this->assertSame('Initial alert event', DB::table('student_alert_events')->where('id', $alertEvent->id)->value('note'));
+        }
+
+        try {
+            DB::table('student_alert_events')->where('id', $alertEvent->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف أحداث التنبيه مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('student_alert_events', ['id' => $alertEvent->id]);
+        }
+
         $intervention = \App\Models\StudentIntervention::create([
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,

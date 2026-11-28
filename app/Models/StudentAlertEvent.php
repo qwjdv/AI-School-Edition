@@ -10,6 +10,12 @@ class StudentAlertEvent extends Model
 {
     protected static function booted(): void
     {
+        static::updating(function (): void {
+            throw ValidationException::withMessages([
+                'event' => 'لا يمكن تعديل حدث محفوظ في سجل التنبيه؛ أضف حدثاً جديداً لتوثيق التغيير.',
+            ]);
+        });
+
         static::deleting(function (): void {
             throw ValidationException::withMessages([
                 'event' => 'لا يمكن حذف حدث من سجل التنبيه؛ يجب الحفاظ على التسلسل التاريخي.',
