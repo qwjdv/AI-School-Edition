@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Enrollment;
 use App\Models\StudentRiskAssessment;
+use App\Models\StudentAlert;
 use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
@@ -109,6 +110,33 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        $otherStudentId = DB::table('students')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'student_no' => 'ST-ALERT-'.uniqid(),
+            'full_name' => 'Another Alert Student',
+            'gender' => 'female',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        try {
+            StudentAlert::create([
+                'student_id' => $otherStudentId,
+                'enrollment_id' => $enrollmentId,
+                'category' => 'general_risk',
+                'severity' => 'warning',
+                'title' => 'Invalid relationship',
+                'message' => 'Test alert',
+                'status' => 'new',
+                'detected_at' => $now,
+            ]);
+            self::fail('يجب رفض تنبيه مرتبط بتسجيل طالب آخر.');
+        } catch (ValidationException) {
+            self::assertDatabaseCount('student_alerts', 0);
+        }
 
         $validAssessmentData = [
             'student_id' => $studentId,
