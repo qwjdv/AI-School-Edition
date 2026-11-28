@@ -23,7 +23,6 @@ class AcademicIntegrityService
     public function validateExam(array $data): array
     {
         $validated = Validator::make($data, [
-            'id' => ['nullable', 'integer', 'exists:academic_years,id'],
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
             'section_id' => ['required', 'integer', 'exists:sections,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -190,6 +189,7 @@ class AcademicIntegrityService
     public function validateAcademicYear(array $data): array
     {
         $validated = Validator::make($data, [
+            'id' => ['nullable', 'integer', 'exists:academic_years,id'],
             'id' => ['nullable', 'integer', 'exists:academic_years,id'],
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
             'start_date' => ['required', 'date'],
