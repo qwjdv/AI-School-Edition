@@ -27,6 +27,19 @@ class StudentTransportAssignment extends Model
             $route = TransportRoute::query()->whereKey($this->route_id)->lockForUpdate()->firstOrFail();
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
             $vehicle = null;
+            $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
+
+            if ($this->start_date && $enrollment->enrollment_date
+                && Carbon::parse($this->start_date)->lt($enrollment->enrollment_date)) {
+                throw ValidationException::withMessages(['start_date' => 'لا يمكن بدء النقل قبل تاريخ تسجيل الطالب.']);
+            }
+
+            if (Carbon::parse($this->start_date)->lt($year->start_date)
+                || Carbon::parse($this->start_date)->gt($year->end_date)
+                || ($this->end_date && (Carbon::parse($this->end_date)->lt($year->start_date)
+                    || Carbon::parse($this->end_date)->gt($year->end_date)))) {
+                throw ValidationException::withMessages(['start_date' => 'يجب أن تقع فترة النقل داخل حدود السنة الدراسية.']);
+            }
 
             if ($this->vehicle_id) {
                 $vehicle = TransportVehicle::query()->whereKey($this->vehicle_id)->lockForUpdate()->firstOrFail();
@@ -39,17 +52,6 @@ class StudentTransportAssignment extends Model
 
                 if ((int) $route->branch_id !== (int) $enrollment->branch_id) {
                     throw ValidationException::withMessages(['route_id' => 'المسار لا يتبع فرع تسجيل الطالب.']);
-                }
-
-                $year = AcademicYear::query()->findOrFail($this->academic_year_id);
-                if ($enrollment->enrollment_date && Carbon::parse($this->start_date)->lt($enrollment->enrollment_date)) {
-                    throw ValidationException::withMessages(['start_date' => 'لا يمكن بدء النقل قبل تاريخ تسجيل الطالب.']);
-                }
-                if (($this->start_date && Carbon::parse($this->start_date)->lt($year->start_date))
-                    || ($this->start_date && Carbon::parse($this->start_date)->gt($year->end_date))
-                    || ($this->end_date && Carbon::parse($this->end_date)->gt($year->end_date))
-                    || ($this->end_date && Carbon::parse($this->end_date)->lt($year->start_date))) {
-                    throw ValidationException::withMessages(['start_date' => 'يجب أن تقع فترة النقل داخل حدود السنة الدراسية.']);
                 }
 
                 if ($vehicle) {
