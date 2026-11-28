@@ -954,5 +954,24 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         DB::table('enrollments')
             ->where('id', $enrollmentId)
             ->update(['section_id' => $sectionId, 'updated_at' => $now]);
+
+        DB::table('student_behavior_records')->insert([
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'category' => 'conduct_concern',
+            'severity' => 'moderate',
+            'title' => 'Future behavior record',
+            'observed_at' => '2027-07-01 09:00:00',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        try {
+            $shortenedYear = AcademicYear::query()->findOrFail($academicYearId);
+            $shortenedYear->end_date = '2027-06-29';
+            $shortenedYear->save();
+            self::fail('يجب منع تقليص السنة الدراسية بما يخرج سجل سلوك مرتبطًا بتسجيل موجود خارجها.');
+        } catch (ValidationException) {
+            self::assertSame('2027-06-30', AcademicYear::query()->findOrFail($academicYearId)->end_date->format('Y-m-d'));
+        }
     }
 }
