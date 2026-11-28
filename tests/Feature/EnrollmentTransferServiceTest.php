@@ -63,6 +63,41 @@ class EnrollmentTransferServiceTest extends TestCase
         $transfer->delete();
     }
 
+    public function test_enrollment_transfer_history_cannot_be_updated_or_deleted_directly(): void
+    {
+        $scope = $this->school();
+        $actor = User::factory()->create();
+        $transfer = app(EnrollmentTransferService::class)->transfer(
+            Enrollment::query()->findOrFail($scope['enrollment']),
+            $scope['target_section'],
+            '2026-10-01',
+            $actor->id,
+            'Classroom adjustment'
+        );
+
+        $transfer->reason = 'Changed history';
+        try {
+            $transfer->save();
+            self::fail('يجب منع تعديل سجل انتقال محفوظ.');
+        } catch (ValidationException) {
+            self::assertSame('Classroom adjustment', $transfer->fresh()->reason);
+        }
+
+        try {
+            DB::table('enrollment_transfers')->where('id', $transfer->id)->update(['reason' => 'Direct SQL update']);
+            self::fail('يجب منع تعديل سجل الانتقال مباشرة من قاعدة البيانات.');
+        } catch (\Illuminate\Database\QueryException) {
+            self::assertSame('Classroom adjustment', DB::table('enrollment_transfers')->where('id', $transfer->id)->value('reason'));
+        }
+
+        try {
+            DB::table('enrollment_transfers')->where('id', $transfer->id)->delete();
+            self::fail('يجب منع حذف سجل الانتقال مباشرة من قاعدة البيانات.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertDatabaseHas('enrollment_transfers', ['id' => $transfer->id]);
+        }
+    }
+
     public function test_transfer_rejects_a_different_class_without_partial_changes(): void
     {
         $scope = $this->school();

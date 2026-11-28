@@ -11,6 +11,12 @@ class EnrollmentTransfer extends Model
 {
     protected static function booted(): void
     {
+        static::updating(function (): void {
+            throw ValidationException::withMessages([
+                'transfer' => 'لا يمكن تعديل سجل انتقال محفوظ؛ صحح الحالة بعملية انتقال جديدة موثقة.',
+            ]);
+        });
+
         static::deleting(function (): void {
             throw ValidationException::withMessages(['transfer' => 'لا يمكن حذف سجل انتقال دراسي؛ يجب الحفاظ على تاريخ الشعب.']);
         });
