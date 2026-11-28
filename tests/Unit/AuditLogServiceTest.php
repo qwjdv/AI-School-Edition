@@ -21,6 +21,8 @@ class AuditLogServiceTest extends TestCase
             'guardian_national_id' => '987654321',
             'contact_phone' => '+967700000000',
             'home_address' => 'Private address',
+            'secretary_name' => 'Office Secretary',
+            'headphone_model' => 'Studio Headphones',
             'password' => 'hidden',
             'auth.password' => 'hidden',
             'accessToken' => 'hidden',
@@ -39,6 +41,8 @@ class AuditLogServiceTest extends TestCase
 
         self::assertSame([
             'full_name' => 'طالب',
+            'secretary_name' => 'Office Secretary',
+            'headphone_model' => 'Studio Headphones',
             'profile' => [
                 'grade' => 92,
             ],
