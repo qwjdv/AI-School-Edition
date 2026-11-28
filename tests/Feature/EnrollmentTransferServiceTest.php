@@ -71,7 +71,8 @@ class EnrollmentTransferServiceTest extends TestCase
             Enrollment::query()->findOrFail($scope['enrollment']),
             $scope['target_section'],
             '2026-10-01',
-            $actor->id
+            $actor->id,
+            'Classroom adjustment'
         );
 
         $transfer->reason = 'Changed history';
