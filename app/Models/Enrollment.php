@@ -40,9 +40,15 @@ class Enrollment extends Model
                     ->value('branch_id');
             }
 
-            if ($enrollment->exists && !$enrollment->isDirty([
-                'student_id', 'section_id', 'academic_year_id', 'enrollment_date', 'status',
-            ])) {
+            $scopeChanged = !$enrollment->exists || $enrollment->isDirty([
+                'student_id', 'section_id', 'academic_year_id', 'enrollment_date',
+            ]);
+
+            if (!$scopeChanged && !$enrollment->isDirty('status')) {
+                return;
+            }
+
+            if (!$scopeChanged && $enrollment->status !== 'active') {
                 return;
             }
 
