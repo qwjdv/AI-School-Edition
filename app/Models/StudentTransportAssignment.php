@@ -37,11 +37,14 @@ class StudentTransportAssignment extends Model
                     throw ValidationException::withMessages(['route_id' => 'لا يمكن إسناد طالب إلى مسار غير نشط.']);
                 }
 
-                if ($route->branch_id !== $enrollment->branch_id) {
+                if ((int) $route->branch_id !== (int) $enrollment->branch_id) {
                     throw ValidationException::withMessages(['route_id' => 'المسار لا يتبع فرع تسجيل الطالب.']);
                 }
 
                 $year = AcademicYear::query()->findOrFail($this->academic_year_id);
+                if ($enrollment->enrollment_date && Carbon::parse($this->start_date)->lt($enrollment->enrollment_date)) {
+                    throw ValidationException::withMessages(['start_date' => 'لا يمكن بدء النقل قبل تاريخ تسجيل الطالب.']);
+                }
                 if (($this->start_date && Carbon::parse($this->start_date)->lt($year->start_date))
                     || ($this->start_date && Carbon::parse($this->start_date)->gt($year->end_date))
                     || ($this->end_date && Carbon::parse($this->end_date)->gt($year->end_date))
@@ -57,7 +60,7 @@ class StudentTransportAssignment extends Model
                     $assignedCount = self::query()
                         ->where('vehicle_id', $vehicle->id)
                         ->where('status', 'active')
-                        ->when($this->exists, fn ($query) => $query->whereKeyNot($this->getKey()))
+                        ->when($this->exists, fn ($query) => $query->where('id', '<>', $this->getKey()))
                         ->count();
 
                     if ($assignedCount >= (int) $vehicle->capacity) {
