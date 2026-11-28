@@ -4,9 +4,70 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 class StudentIntervention extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (self $intervention): void {
+            $student = Student::query()->findOrFail($intervention->student_id);
+            $enrollment = $intervention->enrollment_id
+                ? Enrollment::query()->findOrFail($intervention->enrollment_id)
+                : null;
+            $assessment = $intervention->risk_assessment_id
+                ? StudentRiskAssessment::query()->findOrFail($intervention->risk_assessment_id)
+                : null;
+            $alert = $intervention->alert_id
+                ? StudentAlert::query()->findOrFail($intervention->alert_id)
+                : null;
+
+            foreach ([
+                'enrollment_id' => $enrollment?->student_id,
+                'risk_assessment_id' => $assessment?->student_id,
+                'alert_id' => $alert?->student_id,
+            ] as $field => $linkedStudentId) {
+                if ($linkedStudentId !== null && (int) $linkedStudentId !== (int) $student->id) {
+                    throw ValidationException::withMessages([
+                        $field => 'يجب أن تكون جميع سجلات التدخل مرتبطة بالطالب نفسه.',
+                    ]);
+                }
+            }
+
+            $linkedEnrollmentIds = array_filter([
+                $enrollment?->id,
+                $assessment?->enrollment_id,
+                $alert?->enrollment_id,
+            ]);
+            if (count(array_unique(array_map('intval', $linkedEnrollmentIds))) > 1) {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'التدخل مرتبط بتسجيلات دراسية مختلفة.',
+                ]);
+            }
+
+            if ($intervention->due_at && $intervention->planned_at
+                && $intervention->due_at < $intervention->planned_at) {
+                throw ValidationException::withMessages([
+                    'due_at' => 'موعد الاستحقاق لا يمكن أن يسبق الموعد المخطط.',
+                ]);
+            }
+
+            if (in_array($intervention->status, ['in_progress', 'completed'], true)
+                && !$intervention->started_at) {
+                throw ValidationException::withMessages([
+                    'started_at' => 'يجب تسجيل وقت بدء التدخل قبل وضعه قيد التنفيذ أو إكماله.',
+                ]);
+            }
+
+            if ($intervention->status === 'completed'
+                && (!$intervention->completed_at || !$intervention->outcome)) {
+                throw ValidationException::withMessages([
+                    'completed_at' => 'التدخل المكتمل يجب أن يحتوي على وقت إكمال ونتيجة.',
+                ]);
+            }
+        });
+    }
+
     protected $fillable = [
         'student_id',
         'enrollment_id',
