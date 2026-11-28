@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LibraryLoan extends Model
@@ -14,6 +15,68 @@ class LibraryLoan extends Model
     protected function casts(): array
     {
         return ['loan_date' => 'date', 'due_date' => 'date', 'returned_at' => 'date'];
+    }
+
+    public function save(array $options = []): bool
+    {
+        $loanDate = $this->loan_date ? Carbon::parse($this->loan_date) : null;
+        $dueDate = $this->due_date ? Carbon::parse($this->due_date) : null;
+        $returnedAt = $this->returned_at ? Carbon::parse($this->returned_at) : null;
+
+        if (($loanDate && $dueDate && $dueDate->lt($loanDate))
+            || ($returnedAt && $loanDate && $returnedAt->lt($loanDate))
+            || (($this->status === 'returned') !== (bool) $returnedAt)
+            || !in_array($this->status, ['borrowed', 'returned', 'lost'], true)) {
+            throw ValidationException::withMessages(['status' => 'تواريخ الإعارة أو حالتها غير متوافقة.']);
+        }
+
+        return DB::transaction(function () use ($options): bool {
+            if ($this->exists && $this->isDirty('copy_id')) {
+                throw ValidationException::withMessages([
+                    'copy_id' => 'لا يمكن تغيير نسخة الكتاب بعد إنشاء سجل الإعارة؛ أنشئ سجلًا جديدًا بعد إرجاع النسخة.',
+                ]);
+            }
+
+            $copy = LibraryBookCopy::query()->whereKey($this->copy_id)->lockForUpdate()->firstOrFail();
+
+            if ($this->status === 'borrowed') {
+                if (in_array($copy->status, ['lost', 'damaged'], true)) {
+                    throw ValidationException::withMessages([
+                        'copy_id' => 'لا يمكن إعارة نسخة مفقودة أو تالفة.',
+                    ]);
+                }
+
+                $anotherActiveLoan = self::query()
+                    ->where('copy_id', $copy->id)
+                    ->where('status', 'borrowed')
+                    ->when($this->exists, fn ($query) => $query->where('id', '<>', $this->getKey()))
+                    ->exists();
+
+                if ($anotherActiveLoan) {
+                    throw ValidationException::withMessages([
+                        'copy_id' => 'هذه النسخة مرتبطة بإعارة نشطة أخرى.',
+                    ]);
+                }
+            }
+
+            $saved = parent::save($options);
+
+            $hasActiveLoan = self::query()
+                ->where('copy_id', $copy->id)
+                ->where('status', 'borrowed')
+                ->exists();
+
+            $nextCopyStatus = $this->status === 'lost'
+                ? 'lost'
+                : ($hasActiveLoan ? 'loaned' : ($copy->status === 'lost' || $copy->status === 'damaged' ? $copy->status : 'available'));
+
+            if ($copy->status !== $nextCopyStatus) {
+                $copy->status = $nextCopyStatus;
+                $copy->save();
+            }
+
+            return $saved;
+        });
     }
 
     protected static function booted(): void
@@ -30,6 +93,10 @@ class LibraryLoan extends Model
 
             if ($returnedAt && $loanDate && $returnedAt->lt($loanDate)) {
                 $errors['returned_at'] = 'The return date must be on or after the loan date.';
+            }
+
+            if (!in_array($loan->status, ['borrowed', 'returned', 'lost'], true)) {
+                $errors['status'] = 'حالة الإعارة غير صحيحة.';
             }
 
             if (($loan->status === 'returned') !== (bool) $returnedAt) {
