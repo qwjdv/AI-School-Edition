@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
+use App\Models\StudentBehaviorRecord;
 use App\Models\Term;
 use App\Models\EnrollmentTransfer;
 use App\Models\Exam;
@@ -107,6 +108,34 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        try {
+            StudentBehaviorRecord::create([
+                'student_id' => $studentId,
+                'enrollment_id' => $enrollmentId,
+                'category' => 'conduct_concern',
+                'severity' => 'moderate',
+                'title' => 'Before enrollment',
+                'observed_at' => '2026-08-31 09:00:00',
+            ]);
+            self::fail('يجب منع تسجيل ملاحظة سلوكية قبل تاريخ تسجيل الطالب.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('student_behavior_records', ['title' => 'Before enrollment']);
+        }
+
+        try {
+            StudentBehaviorRecord::create([
+                'student_id' => $studentId,
+                'enrollment_id' => $enrollmentId,
+                'category' => 'conduct_concern',
+                'severity' => 'moderate',
+                'title' => 'Outside academic year',
+                'observed_at' => '2027-07-01 09:00:00',
+            ]);
+            self::fail('يجب منع تسجيل ملاحظة سلوكية خارج السنة الدراسية.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('student_behavior_records', ['title' => 'Outside academic year']);
+        }
 
         $nextSectionId = DB::table('sections')->insertGetId([
             'institution_id' => $institutionId,
