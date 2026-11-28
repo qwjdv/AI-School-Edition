@@ -83,6 +83,11 @@ return new class extends Migration
                 $table->dropUnique('student_alert_case_enrollment_unique');
             });
 
+            // Remove the new parent key before restoring the older two-column FKs.
+            Schema::table('student_risk_assessments', function (Blueprint $table) {
+                $table->dropUnique('risk_assessment_case_enrollment_unique');
+            });
+
             // Restore the composite constraints that existed before this migration.
             DB::statement(
                 'ALTER TABLE student_alerts ADD CONSTRAINT student_alerts_student_assessment_fk FOREIGN KEY (student_id, risk_assessment_id) REFERENCES student_risk_assessments (student_id, id) ON DELETE RESTRICT'
@@ -95,8 +100,5 @@ return new class extends Migration
             );
         }
 
-        Schema::table('student_risk_assessments', function (Blueprint $table) {
-            $table->dropUnique('risk_assessment_case_enrollment_unique');
-        });
     }
 };
