@@ -519,6 +519,21 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertTrue(true);
         }
 
+        // Historical/inactive timetable rows may reuse a weekly slot without conflicting.
+        DB::table('timetable_entries')->insert([
+            'teaching_assignment_id' => $assignmentId,
+            'section_id' => $sectionId,
+            'day_of_week' => 1,
+            'starts_at' => '08:00:00',
+            'ends_at' => '08:45:00',
+            'effective_from' => '2026-10-01',
+            'effective_until' => '2026-10-15',
+            'is_active' => false,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $this->assertDatabaseCount('timetable_entries', 2);
+
         // Verify attendance ratios and the comparison of recent grades with earlier results.
         DB::table('attendance_records')->insert([
             [
