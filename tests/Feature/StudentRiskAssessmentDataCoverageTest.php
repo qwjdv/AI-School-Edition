@@ -138,6 +138,23 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             self::assertDatabaseCount('student_alerts', 0);
         }
 
+        $validAlert = StudentAlert::create([
+            'student_id' => $studentId,
+            'enrollment_id' => $enrollmentId,
+            'category' => 'general_risk',
+            'severity' => 'warning',
+            'title' => 'Keep history',
+            'message' => 'History must remain',
+            'status' => 'new',
+            'detected_at' => $now,
+        ]);
+        try {
+            $validAlert->delete();
+            self::fail('يجب منع حذف سجل التنبيه.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('student_alerts', ['id' => $validAlert->id]);
+        }
+
         $validAssessmentData = [
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
