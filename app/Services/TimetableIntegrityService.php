@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Section;
 use App\Models\TeachingAssignment;
 use App\Models\TimetableEntry;
 use Illuminate\Validation\ValidationException;
@@ -33,7 +34,7 @@ class TimetableIntegrityService
 
         $assignment = TeachingAssignment::with(['teacher', 'academicYear'])
             ->find($entry->teaching_assignment_id);
-        $section = \\App\\Models\\Section::with('branch')->find($entry->section_id);
+        $section = Section::with('branch')->find($entry->section_id);
         if (!$assignment || !$section) {
             return; // The database foreign keys report missing related records.
         }
