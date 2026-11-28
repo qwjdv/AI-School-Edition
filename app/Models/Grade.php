@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\EnrollmentTransfer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
