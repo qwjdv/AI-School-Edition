@@ -82,6 +82,10 @@ class StudentTransportAssignment extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages(['assignment' => 'لا يمكن حذف سجل تكليف نقل؛ غيّر حالته إلى غير نشط للاحتفاظ بالتاريخ.']);
+        });
+
         static::saving(function (self $assignment): void {
             if (!$assignment->start_date) {
                 throw ValidationException::withMessages(['start_date' => 'تاريخ بداية النقل مطلوب.']);
