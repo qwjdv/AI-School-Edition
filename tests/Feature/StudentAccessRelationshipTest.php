@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Guardian;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\StudentAccessService;
