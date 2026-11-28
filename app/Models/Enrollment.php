@@ -28,9 +28,9 @@ class Enrollment extends Model
     }
 
     /** Determine which section the student belonged to on a given date. */
-    public function wasInSectionOnDate(int $sectionId, \\DateTimeInterface|string $date): bool
+    public function wasInSectionOnDate(int $sectionId, \DateTimeInterface|string $date): bool
     {
-        $date = \\Illuminate\\Support\\Carbon::parse($date)->toDateString();
+        $date = \Illuminate\Support\Carbon::parse($date)->toDateString();
         $enrollmentDate = $this->enrollment_date?->toDateString();
 
         if ($enrollmentDate && $date < $enrollmentDate) {
