@@ -22,6 +22,7 @@ class Term extends Model
     {
         static::saving(function (self $term): void {
             app(\App\Services\AcademicIntegrityService::class)->validateTerm([
+                'id' => $term->exists ? $term->getKey() : null,
                 'academic_year_id' => $term->academic_year_id,
                 'start_date' => $term->start_date,
                 'end_date' => $term->end_date,
