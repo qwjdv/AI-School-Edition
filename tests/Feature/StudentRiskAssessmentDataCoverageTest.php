@@ -805,7 +805,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             DB::table('exams')->where('id', $exam->id)->update(['exam_date' => '2026-10-24']);
             self::fail('يجب أن تمنع قاعدة البيانات تغيير تاريخ الاختبار مباشرة بعد تسجيل الدرجات.');
         } catch (QueryException) {
-            self::assertSame('2026-10-01', DB::table('exams')->where('id', $exam->id)->value('exam_date'));
+            self::assertSame('2026-10-01', substr((string) DB::table('exams')->where('id', $exam->id)->value('exam_date'), 0, 10));
         }
 
         $grade->marks_obtained = 101;
