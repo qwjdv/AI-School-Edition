@@ -462,6 +462,17 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         } catch (ValidationException) {
             self::assertTrue(true);
         }
+        try {
+            Grade::create([
+                'exam_id' => $exam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => 101,
+                'status' => 'absent',
+            ]);
+            self::fail('يجب رفض درجة خارج النطاق حتى عندما تكون حالة الطالب غائباً.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
         $grade = Grade::create([
             'exam_id' => $exam->id, 'enrollment_id' => $enrollmentId, 'marks_obtained' => 75,
         ]);
