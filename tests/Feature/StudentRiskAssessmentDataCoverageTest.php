@@ -112,11 +112,14 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'academic_year_id' => $academicYearId,
             'from_section_id' => $sectionId,
             'to_section_id' => $nextSectionId,
-            'transfer_date' => '2026-10-01',
+            'transfer_date' => '2026-10-03',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
+        DB::table('enrollments')
+            ->where('id', $enrollmentId)
+            ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
 
         DB::table('student_behavior_records')->insert([
             'student_id' => $studentId,
@@ -613,16 +616,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertEquals(-15.0, $indicators['grade_trend']['value']);
         self::assertSame(8, $indicators['grade_trend']['points']);
 
-        // Record the section change so grade validation can evaluate historical dates.
-        EnrollmentTransfer::create([
-            'enrollment_id' => $enrollmentId,
-            'from_section_id' => $sectionId,
-            'to_section_id' => $nextSectionId,
-            'transfer_date' => '2026-10-21',
-        ]);
-        DB::table('enrollments')
-            ->where('id', $enrollmentId)
-            ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
+        // The enrollment already reflects the documented transfer from section A to B.
 
         $postTransferExam = Exam::create([
             'institution_id' => $institutionId,
@@ -655,7 +649,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'term_id' => $termId,
             'name' => 'Historical-section Test',
             'exam_type' => 'monthly',
-            'exam_date' => '2026-10-20',
+            'exam_date' => '2026-10-02',
             'total_marks' => 100,
             'passing_marks' => 50,
             'status' => 'completed',
