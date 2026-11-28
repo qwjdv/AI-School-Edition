@@ -19,6 +19,10 @@ class StudentTransportAssignment extends Model
 
     public function save(array $options = []): bool
     {
+        if (!$this->start_date || ($this->end_date && Carbon::parse($this->end_date)->lt(Carbon::parse($this->start_date)))) {
+            throw ValidationException::withMessages(['end_date' => 'يجب إدخال تاريخ بداية صحيح، وألا يسبق تاريخ الانتهاء تاريخ البداية.']);
+        }
+
         return DB::transaction(function () use ($options): bool {
             $route = TransportRoute::query()->whereKey($this->route_id)->lockForUpdate()->firstOrFail();
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
