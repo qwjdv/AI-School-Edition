@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
-use App\Models\EnrollmentTransfer;
 use App\Models\Exam;
 use App\Models\Section;
 use App\Models\TeachingAssignment;
