@@ -405,9 +405,11 @@ The migrations and model hooks currently enforce these core rules:
 
 Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
 
-- Vehicle capacity and whether a route/vehicle is active when a student is assigned.
-- Vehicle capacity and whether a route/vehicle is active when a student is assigned.
-- Synchronizing a library copy's status with its active loan.
+- Validate active transport assignments against route/vehicle status, vehicle capacity, and the enrollment's valid date range.
+- Synchronize a library copy's status with its active loan; prevent borrowing copies marked lost or damaged.
+- Prevent reducing a section's capacity below its active enrollment count; the enrollment write path locks the section, but section capacity updates are not yet coordinated with that lock.
+- Preserve existing child-record date validity when an academic-year or term date range is shortened; current model validation checks the new range but does not revalidate all existing dependent records.
+- Require section changes on an existing enrollment to go through the transfer workflow; direct Eloquent updates to `section_id` can bypass transfer-history creation.
 - Role-scope consistency between a role's declared scope and a user-role assignment. Permission evaluation filters mismatched scopes, but the database does not currently have a cross-table constraint for this rule.
 
 These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks protect Eloquent writes; direct SQL writes bypass those hooks and should be limited to migrations and controlled maintenance.
