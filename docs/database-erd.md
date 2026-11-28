@@ -406,7 +406,7 @@ The migrations and model hooks currently enforce these core rules:
 
 ## Rules intentionally handled by application services
 
-Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
+Some protections are enforced in the application layer and are not expressed as ordinary foreign keys or database cross-table constraints:
 
 - Role-scope consistency is validated by the custom Eloquent pivot on role attach/sync operations. The database does not have a cross-table scope constraint, so direct SQL writes bypass this protection.
 - Audit old/new JSON payloads recursively redact credentials and personal identifiers such as email, phone, national ID, address, and birth date.
