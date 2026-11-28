@@ -411,7 +411,7 @@ Some rules depend on counting or locking multiple rows and therefore are not exp
 - Role-scope consistency is validated by the custom Eloquent pivot on role attach/sync operations. The database does not have a cross-table scope constraint, so direct SQL writes bypass this protection.
 - Audit old/new JSON payloads recursively redact credentials and personal identifiers such as email, phone, national ID, address, and birth date.
 
-These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks and custom pivots protect Eloquent writes, including history deletion guards and audit-payload redaction. Direct SQL writes bypass these protections and should be limited to migrations and controlled maintenance.
+These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks and custom pivots protect individual Eloquent model and pivot writes, including history deletion guards and audit-payload redaction. Direct SQL and bulk query-builder operations (such as `DB::table(...)->update()` or `Model::query()->delete()`) bypass model events and must be limited to migrations and controlled maintenance.
 
 ## Data-model decisions
 
