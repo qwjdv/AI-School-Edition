@@ -27,6 +27,48 @@ class Enrollment extends Model
         });
     }
 
+    /** Determine which section the student belonged to on a given date. */
+    public function wasInSectionOnDate(int $sectionId, \\DateTimeInterface|string $date): bool
+    {
+        $date = \\Illuminate\\Support\\Carbon::parse($date)->toDateString();
+        $enrollmentDate = $this->enrollment_date?->toDateString();
+
+        if ($enrollmentDate && $date < $enrollmentDate) {
+            return false;
+        }
+
+        $transfers = $this->transfers()
+            ->orderBy('transfer_date')
+            ->orderBy('id')
+            ->get(['from_section_id', 'to_section_id', 'transfer_date']);
+
+        $currentSectionId = $transfers->isEmpty()
+            ? (int) $this->section_id
+            : (int) $transfers->first()->from_section_id;
+        $previousDate = null;
+
+        foreach ($transfers as $transfer) {
+            $transferDate = $transfer->transfer_date->toDateString();
+
+            if ($previousDate === $transferDate || (int) $transfer->from_section_id !== $currentSectionId) {
+                return false;
+            }
+
+            if ($date < $transferDate) {
+                break;
+            }
+
+            $currentSectionId = (int) $transfer->to_section_id;
+            $previousDate = $transferDate;
+        }
+
+        if ($transfers->isNotEmpty() && $currentSectionId !== (int) $this->section_id) {
+            return false;
+        }
+
+        return $currentSectionId === $sectionId;
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
