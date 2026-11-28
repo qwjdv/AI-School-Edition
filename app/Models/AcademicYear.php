@@ -21,6 +21,7 @@ class AcademicYear extends Model
     {
         static::saving(function (self $year): void {
             app(\App\Services\AcademicIntegrityService::class)->validateAcademicYear([
+                'id' => $year->exists ? $year->getKey() : null,
                 'institution_id' => $year->institution_id,
                 'start_date' => $year->start_date,
                 'end_date' => $year->end_date,
