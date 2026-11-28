@@ -18,12 +18,57 @@ class Enrollment extends Model
         return ['enrollment_date' => 'date'];
     }
 
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options) {
+            if ($this->section_id) {
+                Section::query()->whereKey($this->section_id)->lockForUpdate()->firstOrFail();
+            }
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
-        static::creating(function (self $enrollment): void {
-            $enrollment->branch_id = Student::query()
-                ->whereKey($enrollment->student_id)
-                ->value('branch_id');
+        static::saving(function (self $enrollment): void {
+            if (!$enrollment->exists || $enrollment->isDirty('student_id')) {
+                $enrollment->branch_id = Student::query()
+                    ->whereKey($enrollment->student_id)
+                    ->value('branch_id');
+            }
+
+            if ($enrollment->exists && !$enrollment->isDirty([
+                'student_id', 'section_id', 'academic_year_id', 'enrollment_date', 'status',
+            ])) {
+                return;
+            }
+
+            $data = app(\\App\\Services\\AcademicIntegrityService::class)->validateEnrollment([
+                'student_id' => $enrollment->student_id,
+                'section_id' => $enrollment->section_id,
+                'academic_year_id' => $enrollment->academic_year_id,
+                'enrollment_date' => $enrollment->enrollment_date,
+                'status' => $enrollment->status ?: 'active',
+            ]);
+
+            if ($data['status'] !== 'active') {
+                return;
+            }
+
+            $section = Section::query()->findOrFail($data['section_id']);
+            $activeEnrollments = self::query()
+                ->where('section_id', $section->id)
+                ->where('academic_year_id', $data['academic_year_id'])
+                ->where('status', 'active')
+                ->when($enrollment->exists, fn ($query) => $query->whereKeyNot($enrollment->getKey()))
+                ->count();
+
+            if ($activeEnrollments >= (int) $section->capacity) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'الشعبة المحددة وصلت إلى سعتها الاستيعابية.',
+                ]);
+            }
         });
     }
 
