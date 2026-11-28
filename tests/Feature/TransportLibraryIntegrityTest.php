@@ -45,6 +45,22 @@ class TransportLibraryIntegrityTest extends TestCase
         ]);
     }
 
+    public function test_inactive_transport_history_must_still_fit_academic_year_dates(): void
+    {
+        $scope = $this->school();
+
+        $this->expectException(ValidationException::class);
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => null,
+            'start_date' => '2027-07-01',
+            'status' => 'inactive',
+        ]);
+    }
+
     public function test_transport_assignment_rejects_inactive_route_and_vehicle(): void
     {
         $scope = $this->school();
@@ -108,6 +124,29 @@ class TransportLibraryIntegrityTest extends TestCase
         } catch (ValidationException) {
             self::assertSame(1, (int) $vehicle->fresh()->capacity);
         }
+    }
+
+    public function test_library_loan_date_must_fall_within_enrollment_academic_year(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'OUT-OF-YEAR-'.uniqid(),
+            'status' => 'available',
+        ]);
+
+        $this->expectException(ValidationException::class);
+        LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2027-07-01',
+            'due_date' => '2027-07-15',
+            'status' => 'borrowed',
+        ]);
     }
 
     public function test_library_loan_updates_copy_status_on_borrow_and_return(): void
