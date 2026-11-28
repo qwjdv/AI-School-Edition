@@ -23,9 +23,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::table('student_risk_assessments')
+        if (DB::table('student_risk_assessments')
             ->where('risk_level', 'insufficient_data')
-            ->update(['risk_level' => 'low']);
+            ->exists()) {
+            throw new RuntimeException('لا يمكن حذف مستوى نقص البيانات مع وجود تقييمات تستخدمه؛ عالج السجلات قبل التراجع.');
+        }
 
         Schema::table('student_risk_assessments', function (Blueprint $table) {
             $table->enum('risk_level', $this->riskLevels(false))->change();
