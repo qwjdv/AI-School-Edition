@@ -585,5 +585,43 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         self::assertEquals(-15.0, $indicators['grade_trend']['value']);
         self::assertSame(8, $indicators['grade_trend']['points']);
 
+        // A section transfer must preserve historical grades and allow new grades in the new section.
+        DB::table('enrollments')
+            ->where('id', $enrollmentId)
+            ->update(['section_id' => $nextSectionId, 'updated_at' => $now]);
+
+        $postTransferExam = Exam::create([
+            'institution_id' => $institutionId,
+            'section_id' => $nextSectionId,
+            'subject_id' => $subjectId,
+            'academic_year_id' => $academicYearId,
+            'term_id' => $termId,
+            'name' => 'Post-transfer Test',
+            'exam_type' => 'monthly',
+            'exam_date' => '2026-10-25',
+            'total_marks' => 100,
+            'passing_marks' => 50,
+            'status' => 'completed',
+        ]);
+
+        $postTransferGrade = Grade::create([
+            'exam_id' => $postTransferExam->id,
+            'enrollment_id' => $enrollmentId,
+            'marks_obtained' => 65,
+            'status' => 'graded',
+        ]);
+
+        self::assertSame($nextSectionId, (int) $postTransferGrade->section_id);
+        self::assertDatabaseHas('grades', [
+            'exam_id' => $postTransferExam->id,
+            'enrollment_id' => $enrollmentId,
+            'section_id' => $nextSectionId,
+            'academic_year_id' => $academicYearId,
+        ]);
+        self::assertDatabaseHas('grades', [
+            'exam_id' => $exam->id,
+            'enrollment_id' => $enrollmentId,
+            'section_id' => $sectionId,
+        ]);
     }
 }
