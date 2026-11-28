@@ -38,6 +38,15 @@ class LibraryLoan extends Model
             }
 
             $copy = LibraryBookCopy::query()->whereKey($this->copy_id)->lockForUpdate()->firstOrFail();
+            $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
+            $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
+
+            if (!$loanDate || $loanDate->lt($year->start_date) || $loanDate->gt($year->end_date)
+                || ($enrollment->enrollment_date && $loanDate->lt($enrollment->enrollment_date))) {
+                throw ValidationException::withMessages([
+                    'loan_date' => 'يجب أن يقع تاريخ الإعارة داخل السنة الدراسية وبعد تاريخ تسجيل الطالب.',
+                ]);
+            }
 
             if ($this->status === 'borrowed') {
                 if (in_array($copy->status, ['lost', 'damaged'], true)) {
