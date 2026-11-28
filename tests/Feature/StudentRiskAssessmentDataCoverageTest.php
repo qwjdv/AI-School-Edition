@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Enrollment;
 use App\Models\StudentRiskAssessment;
 use App\Models\StudentAlert;
+use App\Models\StudentAlertEvent;
 use App\Models\TimetableEntry;
 use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
