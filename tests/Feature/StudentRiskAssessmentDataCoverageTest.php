@@ -6,6 +6,7 @@ use App\Models\EnrollmentTransfer;
 use App\Models\Exam;
 use App\Models\Grade;
 use App\Services\StudentRiskAssessmentService;
+use App\Services\AcademicIntegrityService;
 use App\Services\StudentInterventionService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -644,6 +645,11 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'marks_obtained' => 72,
             'status' => 'graded',
         ]);
+        app(AcademicIntegrityService::class)->validateGrade([
+            'exam_id' => $historicalExam->id,
+            'enrollment_id' => $enrollmentId,
+            'marks_obtained' => 72,
+        ]);
 
         // A same-branch section with no enrollment or transfer history must be rejected.
         $unrelatedSectionId = DB::table('sections')->insertGetId([
@@ -670,6 +676,16 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'passing_marks' => 50,
             'status' => 'completed',
         ]);
+        try {
+            app(AcademicIntegrityService::class)->validateGrade([
+                'exam_id' => $unrelatedExam->id,
+                'enrollment_id' => $enrollmentId,
+                'marks_obtained' => 70,
+            ]);
+            self::fail('يجب أن يرفض المدقق شعبة غير مرتبطة بتاريخ تسجيل الطالب.');
+        } catch (ValidationException) {
+            self::assertTrue(true);
+        }
         try {
             Grade::create([
                 'exam_id' => $unrelatedExam->id,
