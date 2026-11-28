@@ -86,14 +86,14 @@ class EnrollmentTransferServiceTest extends TestCase
         try {
             DB::table('enrollment_transfers')->where('id', $transfer->id)->update(['reason' => 'Direct SQL update']);
             self::fail('يجب منع تعديل سجل الانتقال مباشرة من قاعدة البيانات.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             self::assertSame('Classroom adjustment', DB::table('enrollment_transfers')->where('id', $transfer->id)->value('reason'));
         }
 
         try {
             DB::table('enrollment_transfers')->where('id', $transfer->id)->delete();
             self::fail('يجب منع حذف سجل الانتقال مباشرة من قاعدة البيانات.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseHas('enrollment_transfers', ['id' => $transfer->id]);
         }
     }
