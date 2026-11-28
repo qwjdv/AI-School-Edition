@@ -11,6 +11,10 @@ class StudentAlert extends Model
 {
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages(['alert' => 'لا يمكن حذف سجل التنبيه؛ يجب الاحتفاظ بتاريخ المتابعة.']);
+        });
+
         static::saving(function (self $alert): void {
             $student = Student::query()->findOrFail($alert->student_id);
             $enrollment = $alert->enrollment_id
