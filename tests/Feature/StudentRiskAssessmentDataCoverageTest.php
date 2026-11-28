@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcademicYear;
+use App\Models\AttendanceRecord;
+use App\Models\Term;
 use App\Models\EnrollmentTransfer;
 use App\Models\Exam;
 use App\Models\Grade;
