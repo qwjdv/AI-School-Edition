@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -59,32 +60,39 @@ return new class extends Migration
                 $table->dropUnique('student_alert_case_enrollment_unique');
             });
         } else {
-            // Remove enrollment-scoped child constraints before their candidate keys.
-            $dropScopedForeignKeys = function (string $child, string $parent): void {
-                $constraints = \Illuminate\Support\Facades\DB::select(
+            // Remove all enrollment-scoped foreign keys before their candidate keys.
+            $dropForeignKeys = function (string $child, string $parent): void {
+                $constraints = DB::select(
                     'SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
                      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
                        AND REFERENCED_TABLE_NAME = ?
-                     GROUP BY CONSTRAINT_NAME
-                     HAVING SUM(COLUMN_NAME = \'enrollment_id\') > 0',
+                     GROUP BY CONSTRAINT_NAME',
                     [$child, $parent]
                 );
-
                 foreach ($constraints as $constraint) {
-                    $name = str_replace('`', '', $constraint->CONSTRAINT_NAME);
-                    \Illuminate\Support\Facades\DB::statement(
-                        'ALTER TABLE `'.$child.'` DROP FOREIGN KEY `'.$name.'`'
-                    );
+                    $name = $constraint->CONSTRAINT_NAME;
+                    DB::statement("ALTER TABLE {$child} DROP FOREIGN KEY {$name}");
                 }
             };
 
-            $dropScopedForeignKeys('student_interventions', 'student_alerts');
-            $dropScopedForeignKeys('student_interventions', 'student_risk_assessments');
-            $dropScopedForeignKeys('student_alerts', 'student_risk_assessments');
+            $dropForeignKeys('student_interventions', 'student_alerts');
+            $dropForeignKeys('student_interventions', 'student_risk_assessments');
+            $dropForeignKeys('student_alerts', 'student_risk_assessments');
 
             Schema::table('student_alerts', function (Blueprint $table) {
                 $table->dropUnique('student_alert_case_enrollment_unique');
             });
+
+            // Restore the composite constraints that existed before this migration.
+            DB::statement(
+                'ALTER TABLE student_alerts ADD CONSTRAINT student_alerts_student_assessment_fk FOREIGN KEY (student_id, risk_assessment_id) REFERENCES student_risk_assessments (student_id, id) ON DELETE RESTRICT'
+            );
+            DB::statement(
+                'ALTER TABLE student_interventions ADD CONSTRAINT interventions_student_assessment_fk FOREIGN KEY (student_id, risk_assessment_id) REFERENCES student_risk_assessments (student_id, id) ON DELETE RESTRICT'
+            );
+            DB::statement(
+                'ALTER TABLE student_interventions ADD CONSTRAINT interventions_student_alert_fk FOREIGN KEY (student_id, alert_id) REFERENCES student_alerts (student_id, id) ON DELETE RESTRICT'
+            );
         }
 
         Schema::table('student_risk_assessments', function (Blueprint $table) {
