@@ -405,9 +405,8 @@ The migrations and model hooks currently enforce these core rules:
 
 Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
 
-- Vehicle capacity and whether a route/vehicle is active when a student is assigned.
-- Vehicle capacity and whether a route/vehicle is active when a student is assigned.
-- Synchronizing a library copy's status with its active loan.
+- Validate active transport assignments against route/vehicle status, vehicle capacity, and the enrollment's valid date range.
+- Synchronize a library copy's status with its active loan; prevent borrowing copies marked lost or damaged.
 - Role-scope consistency between a role's declared scope and a user-role assignment. Permission evaluation filters mismatched scopes, but the database does not currently have a cross-table constraint for this rule.
 
 These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks protect Eloquent writes; direct SQL writes bypass those hooks and should be limited to migrations and controlled maintenance.
