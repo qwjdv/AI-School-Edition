@@ -1,0 +1,416 @@
+# AI School Edition — Database ERD
+
+This document describes the schema currently implemented by Laravel migrations on `master`.
+It is the implementation reference for database work; it intentionally excludes Laravel's cache,
+queue, session, and password-reset infrastructure tables from the domain diagrams.
+
+## 1. Tenant, identity, and student registration
+
+```mermaid
+erDiagram
+    INSTITUTIONS ||--o{ BRANCHES : has
+    INSTITUTIONS ||--o{ ACADEMIC_YEARS : owns
+    INSTITUTIONS ||--o{ SUBJECTS : defines
+    INSTITUTIONS ||--o{ CLASSES : defines
+    INSTITUTIONS ||--o{ STUDENTS : registers
+    INSTITUTIONS ||--o{ GUARDIANS : registers
+
+    BRANCHES ||--o{ STUDENTS : contains
+    BRANCHES ||--o{ SECTIONS : contains
+    BRANCHES ||--o{ STAFF : employs
+
+    USERS ||--o{ USER_ROLES : receives
+    USERS ||--o{ GUARDIANS : account
+    USERS ||--o| STAFF : account
+    ROLES ||--o{ USER_ROLES : assigned
+    ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : included
+
+    STUDENTS ||--o{ GUARDIAN_STUDENT : linked
+    GUARDIANS ||--o{ GUARDIAN_STUDENT : linked
+
+    STUDENTS ||--o{ ENROLLMENTS : has
+    SECTIONS ||--o{ ENROLLMENTS : hosts
+    ACADEMIC_YEARS ||--o{ ENROLLMENTS : groups
+
+    INSTITUTIONS {
+        bigint id PK
+        string name
+        string code UK
+        string status
+    }
+    BRANCHES {
+        bigint id PK
+        bigint institution_id FK
+        string name
+        string code
+    }
+    USERS {
+        bigint id PK
+        string name
+        string email UK
+    }
+    ROLES {
+        bigint id PK
+        string name
+        string scope
+    }
+    PERMISSIONS {
+        bigint id PK
+        string name UK
+    }
+    USER_ROLES {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+        bigint institution_id FK
+        bigint branch_id FK
+    }
+    STUDENTS {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        string student_no
+        string full_name
+    }
+    GUARDIANS {
+        bigint id PK
+        bigint institution_id FK
+        bigint user_id FK
+        string national_id
+    }
+    GUARDIAN_STUDENT {
+        bigint student_id FK
+        bigint guardian_id FK
+        boolean is_primary
+        boolean can_receive_notifications
+    }
+    ACADEMIC_YEARS {
+        bigint id PK
+        bigint institution_id FK
+        date start_date
+        date end_date
+        boolean is_current
+        string status
+    }
+    CLASSES {
+        bigint id PK
+        bigint institution_id FK
+        string name
+    }
+    SECTIONS {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        bigint class_id FK
+        bigint academic_year_id FK
+        unsignedSmallInteger capacity
+    }
+    ENROLLMENTS {
+        bigint id PK
+        bigint student_id FK
+        bigint section_id FK
+        bigint academic_year_id FK
+        date enrollment_date
+        string status
+    }
+```
+
+## 2. Academic delivery and assessment
+
+```mermaid
+erDiagram
+    ACADEMIC_YEARS ||--o{ TERMS : contains
+    ACADEMIC_YEARS ||--o{ SECTIONS : schedules
+    CLASSES ||--o{ SECTIONS : groups
+    SECTIONS ||--o{ TEACHING_ASSIGNMENTS : assigned
+    STAFF ||--o| TEACHER_PROFILES : profile
+    STAFF ||--o{ TEACHING_ASSIGNMENTS : teaches
+    SUBJECTS ||--o{ TEACHING_ASSIGNMENTS : taught
+    ACADEMIC_YEARS ||--o{ TEACHING_ASSIGNMENTS : scopes
+    TEACHING_ASSIGNMENTS ||--o{ TIMETABLE_ENTRIES : schedules
+    SECTIONS ||--o{ TIMETABLE_ENTRIES : timetable
+    SECTIONS ||--o{ EXAMS : hosts
+    SUBJECTS ||--o{ EXAMS : assesses
+    ACADEMIC_YEARS ||--o{ EXAMS : scopes
+    TERMS ||--o{ EXAMS : scopes
+    ENROLLMENTS ||--o{ ENROLLMENT_TRANSFERS : history
+    SECTIONS ||--o{ ENROLLMENT_TRANSFERS : from_or_to
+    ENROLLMENTS ||--o{ ATTENDANCE_RECORDS : attendance
+    ENROLLMENTS ||--o{ GRADES : receives
+    EXAMS ||--o{ GRADES : produces
+
+    TERMS {
+        bigint id PK
+        bigint academic_year_id FK
+        unsignedTinyInteger term_number
+        date start_date
+        date end_date
+        boolean is_current
+        string status
+    }
+    STAFF {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        bigint user_id FK
+        string employment_status
+    }
+    TEACHER_PROFILES {
+        bigint staff_id PK,FK
+        string qualification
+    }
+    TEACHING_ASSIGNMENTS {
+        bigint id PK
+        bigint teacher_id FK
+        bigint subject_id FK
+        bigint section_id FK
+        bigint academic_year_id FK
+    }
+    TIMETABLE_ENTRIES {
+        bigint id PK
+        bigint teaching_assignment_id FK
+        bigint section_id FK
+        unsignedTinyInteger day_of_week
+        time starts_at
+        time ends_at
+        date effective_from
+        date effective_until
+        boolean is_active
+    }
+    ENROLLMENT_TRANSFERS {
+        bigint id PK
+        bigint enrollment_id FK
+        bigint from_section_id FK
+        bigint to_section_id FK
+        date transfer_date
+    }
+    ATTENDANCE_RECORDS {
+        bigint id PK
+        bigint enrollment_id FK
+        date attendance_date
+        string status
+        time check_in
+        time check_out
+    }
+    EXAMS {
+        bigint id PK
+        bigint institution_id FK
+        bigint section_id FK
+        bigint subject_id FK
+        bigint academic_year_id FK
+        bigint term_id FK
+        date exam_date
+        decimal total_marks
+        decimal passing_marks
+    }
+    GRADES {
+        bigint id PK
+        bigint exam_id FK
+        bigint enrollment_id FK
+        bigint section_id FK
+        bigint academic_year_id FK
+        decimal marks_obtained
+    }
+```
+
+## 3. Student support, risk, alerts, and notifications
+
+```mermaid
+erDiagram
+    STUDENTS ||--o{ STUDENT_RISK_ASSESSMENTS : assessed
+    ENROLLMENTS ||--o{ STUDENT_RISK_ASSESSMENTS : scoped
+    STUDENTS ||--o{ STUDENT_ALERTS : receives
+    ENROLLMENTS ||--o{ STUDENT_ALERTS : scoped
+    STUDENT_RISK_ASSESSMENTS ||--o{ STUDENT_ALERTS : triggers
+    STUDENT_ALERTS ||--o{ STUDENT_ALERT_EVENTS : records
+    STUDENT_ALERTS ||--o{ STUDENT_INTERVENTIONS : addressed_by
+    STUDENTS ||--o{ STUDENT_INTERVENTIONS : receives
+    ENROLLMENTS ||--o{ STUDENT_INTERVENTIONS : scoped
+    STUDENT_RISK_ASSESSMENTS ||--o{ STUDENT_INTERVENTIONS : informs
+    STUDENTS ||--o{ STUDENT_BEHAVIOR_RECORDS : observed
+    ENROLLMENTS o|--o{ STUDENT_BEHAVIOR_RECORDS : optionally_scoped
+    USERS ||--o{ NOTIFICATIONS : receives
+    USERS ||--o{ AUDIT_LOGS : performs
+
+    STUDENT_RISK_ASSESSMENTS {
+        bigint id PK
+        bigint student_id FK
+        bigint enrollment_id FK
+        unsignedTinyInteger risk_score
+        string risk_level
+        decimal confidence_score
+        date period_start
+        date period_end
+        json indicators
+        timestamp assessed_at
+        bigint reviewed_by FK
+    }
+    STUDENT_ALERTS {
+        bigint id PK
+        bigint student_id FK
+        bigint enrollment_id FK
+        bigint risk_assessment_id FK
+        bigint recipient_user_id FK
+        bigint assigned_to FK
+        string category
+        string severity
+        string status
+        string dedupe_key UK
+    }
+    STUDENT_ALERT_EVENTS {
+        bigint id PK
+        bigint alert_id FK
+        bigint actor_user_id FK
+        string event_type
+        json metadata
+    }
+    STUDENT_INTERVENTIONS {
+        bigint id PK
+        bigint student_id FK
+        bigint enrollment_id FK
+        bigint risk_assessment_id FK
+        bigint alert_id FK
+        string intervention_type
+        string status
+        bigint assigned_to FK
+        bigint created_by FK
+        datetime due_at
+        datetime completed_at
+    }
+    STUDENT_BEHAVIOR_RECORDS {
+        bigint id PK
+        bigint student_id FK
+        bigint enrollment_id FK
+        string category
+        string severity
+        timestamp observed_at
+        bigint recorded_by FK
+    }
+    NOTIFICATIONS {
+        string id PK
+        string notifiable_type
+        bigint notifiable_id
+        timestamp read_at
+    }
+    AUDIT_LOGS {
+        bigint id PK
+        bigint actor_user_id FK
+        string event
+        bigint institution_id FK
+        bigint branch_id FK
+        string auditable_type
+        bigint auditable_id
+        timestamp occurred_at
+    }
+```
+
+## 4. Transport and library
+
+```mermaid
+erDiagram
+    BRANCHES ||--o{ TRANSPORT_ROUTES : operates
+    BRANCHES ||--o{ TRANSPORT_VEHICLES : owns
+    STAFF o|--o{ TRANSPORT_VEHICLES : drives
+    TRANSPORT_ROUTES ||--o{ TRANSPORT_ROUTE_STOPS : includes
+    ENROLLMENTS ||--o{ STUDENT_TRANSPORT_ASSIGNMENTS : assigned
+    TRANSPORT_ROUTES ||--o{ STUDENT_TRANSPORT_ASSIGNMENTS : serves
+    TRANSPORT_VEHICLES o|--o{ STUDENT_TRANSPORT_ASSIGNMENTS : uses
+    TRANSPORT_ROUTE_STOPS o|--o{ STUDENT_TRANSPORT_ASSIGNMENTS : boards_at
+
+    INSTITUTIONS ||--o{ LIBRARY_BOOKS : catalogs
+    LIBRARY_BOOKS ||--o{ LIBRARY_BOOK_COPIES : has
+    BRANCHES ||--o{ LIBRARY_BOOK_COPIES : stores
+    ENROLLMENTS ||--o{ LIBRARY_LOANS : borrows
+    LIBRARY_BOOK_COPIES ||--o{ LIBRARY_LOANS : loan_history
+
+    TRANSPORT_ROUTES {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        string code
+        string direction
+        boolean is_active
+    }
+    TRANSPORT_VEHICLES {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        bigint driver_id FK
+        string plate_number
+        unsignedSmallInteger capacity
+        string status
+    }
+    TRANSPORT_ROUTE_STOPS {
+        bigint id PK
+        bigint route_id FK
+        bigint branch_id FK
+        unsignedSmallInteger sequence
+    }
+    STUDENT_TRANSPORT_ASSIGNMENTS {
+        bigint id PK
+        bigint enrollment_id FK
+        bigint branch_id FK
+        bigint academic_year_id FK
+        bigint route_id FK
+        bigint vehicle_id FK
+        bigint stop_id FK
+        date start_date
+        date end_date
+        string status
+    }
+    LIBRARY_BOOKS {
+        bigint id PK
+        bigint institution_id FK
+        string isbn
+        string title
+    }
+    LIBRARY_BOOK_COPIES {
+        bigint id PK
+        bigint institution_id FK
+        bigint branch_id FK
+        bigint book_id FK
+        string barcode
+        string status
+    }
+    LIBRARY_LOANS {
+        bigint id PK
+        bigint enrollment_id FK
+        bigint branch_id FK
+        bigint academic_year_id FK
+        bigint copy_id FK
+        date loan_date
+        date due_date
+        date returned_at
+        string status
+    }
+```
+
+## Enforced integrity rules
+
+The migrations and model hooks currently enforce these core rules:
+
+- Branches, sections, staff, students, assignments, transport, and library records are constrained to matching institution/branch scopes through composite foreign keys.
+- A student has at most one enrollment per academic year.
+- A student has at most one primary guardian.
+- A school has at most one current academic year; an academic year has at most one current term.
+- A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Transfers are date-ordered; two transfers for the same enrollment cannot share a date.
+- Academic-year and term date ranges are validated when saved. Exams must fall inside both ranges. Attendance must fall inside the enrollment's year and cannot have check-out earlier than check-in.
+- A student cannot have more than one active transport assignment for an enrollment. A physical library copy cannot have more than one active loan.
+- Timetable entries retain historical rows; overlap checks apply to active entries with intersecting effective dates.
+
+## Rules intentionally handled by application services
+
+Some rules depend on counting or locking multiple rows and therefore are not expressed as ordinary foreign keys:
+
+- Section capacity during initial enrollment and transfers.
+- Concurrent timetable writes for a shared teacher, room, or section.
+- Vehicle capacity and whether a route/vehicle is active when a student is assigned.
+- Synchronizing a library copy's status with its active loan.
+- Role-scope consistency between a role's declared scope and a user-role assignment. Permission evaluation filters mismatched scopes, but the database does not currently have a cross-table constraint for this rule.
+
+These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API.
+
+## Verification
+
+GitHub Actions verifies the schema and test suite on SQLite and MariaDB 10.4. It also performs both recent-migration rollback/reapply and a complete migration reset/reapply on both database engines.
