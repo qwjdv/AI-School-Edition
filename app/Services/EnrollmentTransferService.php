@@ -70,10 +70,25 @@ class EnrollmentTransferService
                 ]);
             }
 
-            if (Carbon::parse($data['transfer_date'])->startOfDay()
-                ->lt(Carbon::parse($enrollment->enrollment_date)->startOfDay())) {
+            $effectiveDate = Carbon::parse($data['transfer_date'])->startOfDay();
+            if ($effectiveDate->lt(Carbon::parse($enrollment->enrollment_date)->startOfDay())) {
                 throw ValidationException::withMessages([
                     'transfer_date' => 'تاريخ النقل لا يمكن أن يسبق تاريخ تسجيل الطالب.',
+                ]);
+            }
+
+            if ($effectiveDate->gt(now()->startOfDay())) {
+                throw ValidationException::withMessages([
+                    'transfer_date' => 'لا يمكن تسجيل نقل بتاريخ مستقبلي؛ يجب تنفيذ النقل عند حلول تاريخه.',
+                ]);
+            }
+
+            $lastTransferDate = EnrollmentTransfer::query()
+                ->where('enrollment_id', $enrollment->id)
+                ->max('transfer_date');
+            if ($lastTransferDate !== null && $effectiveDate->lt(Carbon::parse($lastTransferDate)->startOfDay())) {
+                throw ValidationException::withMessages([
+                    'transfer_date' => 'تاريخ النقل لا يمكن أن يسبق آخر انتقال مسجل للطالب.',
                 ]);
             }
 
