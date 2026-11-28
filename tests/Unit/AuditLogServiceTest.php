@@ -17,6 +17,10 @@ class AuditLogServiceTest extends TestCase
 
         $safe = $method->invoke($service, [
             'full_name' => 'طالب',
+            'national_id' => '123456789',
+            'guardian_national_id' => '987654321',
+            'contact_phone' => '+967700000000',
+            'home_address' => 'Private address',
             'password' => 'hidden',
             'auth.password' => 'hidden',
             'accessToken' => 'hidden',
@@ -36,7 +40,6 @@ class AuditLogServiceTest extends TestCase
         self::assertSame([
             'full_name' => 'طالب',
             'profile' => [
-                'email' => 'student@example.test',
                 'grade' => 92,
             ],
         ], $safe);

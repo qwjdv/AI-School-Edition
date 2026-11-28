@@ -16,6 +16,8 @@ class AuditLogService
         'new_password', 'remember_token', 'token', 'access_token',
         'refresh_token', 'api_key', 'secret', 'client_secret',
         'private_key', 'authorization', 'cookie', 'session',
+        'email', 'phone', 'mobile', 'national_id', 'identity_number',
+        'address', 'date_of_birth', 'birth_date', 'dob',
     ];
 
     /**
@@ -86,8 +88,17 @@ class AuditLogService
 
             $segments = preg_split('/[^a-z0-9]+/i', strtolower((string) $key));
 
+            $containsSensitiveKey = false;
+            foreach ($sensitiveKeys as $sensitiveKey) {
+                if (strlen($sensitiveKey) >= 4 && str_contains($normalizedKey, $sensitiveKey)) {
+                    $containsSensitiveKey = true;
+                    break;
+                }
+            }
+
             if (in_array($normalizedKey, $sensitiveKeys, true)
-                || array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []) {
+                || array_intersect($segments ?: [], self::SENSITIVE_KEYS) !== []
+                || $containsSensitiveKey) {
                 continue;
             }
 
