@@ -59,6 +59,7 @@ class EnrollmentTransferServiceTest extends TestCase
             'updated_at' => now(),
         ]);
         $invalidSection = DB::table('sections')->insertGetId([
+            'institution_id' => $scope['institution'],
             'branch_id' => $scope['branch'],
             'class_id' => $otherClass,
             'academic_year_id' => $scope['academic_year'],
@@ -121,8 +122,8 @@ class EnrollmentTransferServiceTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
-        $currentSection = $this->section($branch, $class, $academicYear, 'A');
-        $targetSection = $this->section($branch, $class, $academicYear, 'B');
+        $currentSection = $this->section($institution, $branch, $class, $academicYear, 'A');
+        $targetSection = $this->section($institution, $branch, $class, $academicYear, 'B');
         $student = DB::table('students')->insertGetId([
             'institution_id' => $institution,
             'branch_id' => $branch,
@@ -148,9 +149,10 @@ class EnrollmentTransferServiceTest extends TestCase
             + ['academic_year' => $academicYear, 'current_section' => $currentSection, 'target_section' => $targetSection];
     }
 
-    private function section(int $branch, int $class, int $academicYear, string $name): int
+    private function section(int $institution, int $branch, int $class, int $academicYear, string $name): int
     {
         return DB::table('sections')->insertGetId([
+            'institution_id' => $institution,
             'branch_id' => $branch,
             'class_id' => $class,
             'academic_year_id' => $academicYear,
