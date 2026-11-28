@@ -46,13 +46,21 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('student_interventions', function (Blueprint $table) {
-            $table->dropForeign('intervention_case_alert_enrollment_fk');
-            $table->dropForeign('intervention_case_assessment_enrollment_fk');
+        $sqlite = Schema::getConnection()->getDriverName() === 'sqlite';
+
+        Schema::table('student_interventions', function (Blueprint $table) use ($sqlite) {
+            $table->dropForeign($sqlite
+                ? ['student_id', 'enrollment_id', 'alert_id']
+                : 'intervention_case_alert_enrollment_fk');
+            $table->dropForeign($sqlite
+                ? ['student_id', 'enrollment_id', 'risk_assessment_id']
+                : 'intervention_case_assessment_enrollment_fk');
         });
 
-        Schema::table('student_alerts', function (Blueprint $table) {
-            $table->dropForeign('student_alert_case_assessment_enrollment_fk');
+        Schema::table('student_alerts', function (Blueprint $table) use ($sqlite) {
+            $table->dropForeign($sqlite
+                ? ['student_id', 'enrollment_id', 'risk_assessment_id']
+                : 'student_alert_case_assessment_enrollment_fk');
             $table->dropUnique('student_alert_case_enrollment_unique');
         });
 
