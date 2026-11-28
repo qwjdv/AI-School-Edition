@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\Exam;
 use App\Models\Section;
+use App\Models\Student;
 use App\Models\TeachingAssignment;
 use App\Models\Term;
 use App\Models\TimetableEntry;
