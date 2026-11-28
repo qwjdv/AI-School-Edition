@@ -390,7 +390,7 @@ erDiagram
 
 The migrations and model hooks currently enforce these core rules:
 
-- Branches, sections, staff, students, assignments, transport, and library records are constrained to matching institution/branch scopes through composite foreign keys.
+- Branches, sections, staff, students, assignments, transport, and library records are constrained to matching institution/branch scopes through composite foreign keys. Teaching assignments must also use the same academic year as their section.
 - A student has at most one enrollment per academic year.
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
