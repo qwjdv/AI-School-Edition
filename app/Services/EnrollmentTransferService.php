@@ -80,6 +80,14 @@ class EnrollmentTransferService
             }
 
             $effectiveDate = Carbon::parse($data['transfer_date'])->startOfDay();
+            $academicYear = $enrollment->academicYear()->firstOrFail();
+            if ($effectiveDate->lt($academicYear->start_date->copy()->startOfDay())
+                || $effectiveDate->gt($academicYear->end_date->copy()->endOfDay())) {
+                throw ValidationException::withMessages([
+                    'transfer_date' => 'يجب أن يقع تاريخ النقل داخل حدود السنة الدراسية للتسجيل.',
+                ]);
+            }
+
             if ($effectiveDate->lt(Carbon::parse($enrollment->enrollment_date)->startOfDay())) {
                 throw ValidationException::withMessages([
                     'transfer_date' => 'تاريخ النقل لا يمكن أن يسبق تاريخ تسجيل الطالب.',
