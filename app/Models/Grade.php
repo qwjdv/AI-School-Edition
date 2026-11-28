@@ -14,10 +14,14 @@ class Grade extends Model
             $exam = Exam::query()->findOrFail($grade->exam_id);
             $enrollment = Enrollment::query()->findOrFail($grade->enrollment_id);
 
-            if ((int) $exam->section_id !== (int) $enrollment->section_id
-                || (int) $exam->academic_year_id !== (int) $enrollment->academic_year_id) {
+            $examBranchId = Section::query()
+                ->whereKey($exam->section_id)
+                ->value('branch_id');
+
+            if ((int) $exam->academic_year_id !== (int) $enrollment->academic_year_id
+                || (int) $examBranchId !== (int) $enrollment->branch_id) {
                 throw ValidationException::withMessages([
-                    'enrollment_id' => 'لا يمكن إدخال درجة لطالب مسجل في شعبة أو سنة دراسية مختلفة عن الاختبار.',
+                    'enrollment_id' => 'يجب أن يكون الاختبار في الفرع والسنة الدراسية نفسيهما لتسجيل الطالب.',
                 ]);
             }
 
