@@ -239,6 +239,11 @@ class AcademicIntegrityService
                             $nested->whereNotNull('end_date')->whereDate('end_date', '>', $end);
                         });
                 })->exists();
+            $hasOutOfRangeLibraryLoans = DB::table('library_loans')
+                ->where('academic_year_id', $yearId)
+                ->where(function ($query) use ($start, $end) {
+                    $query->whereDate('loan_date', '<', $start)->orWhereDate('loan_date', '>', $end);
+                })->exists();
             $hasOutOfRangeTimetable = DB::table('timetable_entries')
                 ->join('teaching_assignments', 'teaching_assignments.id', '=', 'timetable_entries.teaching_assignment_id')
                 ->where('teaching_assignments.academic_year_id', $yearId)
@@ -258,9 +263,9 @@ class AcademicIntegrityService
 
             if ($hasOutOfRangeTerms || $hasOutOfRangeEnrollments || $hasOutOfRangeExams
                 || $hasOutOfRangeAttendance || $hasOutOfRangeTransfers || $hasOutOfRangeBehavior
-                || $hasOutOfRangeTransport || $hasOutOfRangeTimetable) {
+                || $hasOutOfRangeTransport || $hasOutOfRangeLibraryLoans || $hasOutOfRangeTimetable) {
                 throw ValidationException::withMessages([
-                    'end_date' => 'لا يمكن تغيير حدود السنة الدراسية بما يجعل سجلاتها الأكاديمية أو الحضور أو النقل أو السلوك أو الجداول الموجودة خارجها.',
+                    'end_date' => 'لا يمكن تغيير حدود السنة الدراسية بما يجعل سجلاتها الأكاديمية أو الحضور أو النقل أو السلوك أو الإعارات أو الجداول الموجودة خارجها.',
                 ]);
             }
         }
