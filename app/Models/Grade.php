@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\EnrollmentTransfer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,20 @@ class Grade extends Model
                 || (int) $examBranchId !== (int) $enrollment->branch_id) {
                 throw ValidationException::withMessages([
                     'enrollment_id' => 'يجب أن يكون الاختبار في الفرع والسنة الدراسية نفسيهما لتسجيل الطالب.',
+                ]);
+            }
+
+            $sectionIsCurrent = (int) $exam->section_id === (int) $enrollment->section_id;
+            $sectionIsHistorical = EnrollmentTransfer::query()
+                ->where('enrollment_id', $enrollment->id)
+                ->where(fn ($query) => $query
+                    ->where('from_section_id', $exam->section_id)
+                    ->orWhere('to_section_id', $exam->section_id))
+                ->exists();
+
+            if (!$sectionIsCurrent && !$sectionIsHistorical) {
+                throw ValidationException::withMessages([
+                    'exam_id' => 'لا يمكن تسجيل درجة في شعبة لم يكن الطالب مسجلاً فيها حالياً أو وفق سجل النقل.',
                 ]);
             }
 
