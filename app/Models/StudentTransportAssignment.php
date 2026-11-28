@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class StudentTransportAssignment extends Model
@@ -16,9 +17,67 @@ class StudentTransportAssignment extends Model
         return ['start_date' => 'date', 'end_date' => 'date'];
     }
 
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options): bool {
+            $route = TransportRoute::query()->whereKey($this->route_id)->lockForUpdate()->firstOrFail();
+            $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
+            $vehicle = null;
+
+            if ($this->vehicle_id) {
+                $vehicle = TransportVehicle::query()->whereKey($this->vehicle_id)->lockForUpdate()->firstOrFail();
+            }
+
+            if ($this->status === 'active') {
+                if (!$route->is_active) {
+                    throw ValidationException::withMessages(['route_id' => 'لا يمكن إسناد طالب إلى مسار غير نشط.']);
+                }
+
+                if ($route->branch_id !== $enrollment->branch_id) {
+                    throw ValidationException::withMessages(['route_id' => 'المسار لا يتبع فرع تسجيل الطالب.']);
+                }
+
+                $year = AcademicYear::query()->findOrFail($this->academic_year_id);
+                if (($this->start_date && Carbon::parse($this->start_date)->lt($year->start_date))
+                    || ($this->start_date && Carbon::parse($this->start_date)->gt($year->end_date))
+                    || ($this->end_date && Carbon::parse($this->end_date)->gt($year->end_date))
+                    || ($this->end_date && Carbon::parse($this->end_date)->lt($year->start_date))) {
+                    throw ValidationException::withMessages(['start_date' => 'يجب أن تقع فترة النقل داخل حدود السنة الدراسية.']);
+                }
+
+                if ($vehicle) {
+                    if ($vehicle->status !== 'active' || (int) $vehicle->capacity < 1) {
+                        throw ValidationException::withMessages(['vehicle_id' => 'المركبة غير نشطة أو سعتها غير صالحة.']);
+                    }
+
+                    $assignedCount = self::query()
+                        ->where('vehicle_id', $vehicle->id)
+                        ->where('status', 'active')
+                        ->when($this->exists, fn ($query) => $query->whereKeyNot($this->getKey()))
+                        ->count();
+
+                    if ($assignedCount >= (int) $vehicle->capacity) {
+                        throw ValidationException::withMessages(['vehicle_id' => 'وصلت المركبة إلى سعتها الاستيعابية.']);
+                    }
+                }
+
+                if ($this->stop_id && !\App\Models\TransportRouteStop::query()
+                    ->whereKey($this->stop_id)->where('route_id', $route->id)->exists()) {
+                    throw ValidationException::withMessages(['stop_id' => 'نقطة التوقف لا تتبع المسار المحدد.']);
+                }
+            }
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
         static::saving(function (self $assignment): void {
+            if (!$assignment->start_date) {
+                throw ValidationException::withMessages(['start_date' => 'تاريخ بداية النقل مطلوب.']);
+            }
+
             if ($assignment->start_date && $assignment->end_date
                 && Carbon::parse($assignment->end_date)->lt(Carbon::parse($assignment->start_date))) {
                 throw ValidationException::withMessages([
