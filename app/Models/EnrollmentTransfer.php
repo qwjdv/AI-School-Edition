@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
+use Carbon\Carbon;
 
 class EnrollmentTransfer extends Model
 {
@@ -15,7 +16,46 @@ class EnrollmentTransfer extends Model
         });
 
         static::creating(function (self $transfer): void {
-            $enrollment = Enrollment::query()->findOrFail($transfer->enrollment_id);
+            $enrollment = Enrollment::query()->with('academicYear', 'section.schoolClass')->findOrFail($transfer->enrollment_id);
+            $from = Section::query()->with('schoolClass')->findOrFail($transfer->from_section_id);
+            $to = Section::query()->with('schoolClass')->findOrFail($transfer->to_section_id);
+            $date = Carbon::parse($transfer->transfer_date)->startOfDay();
+
+            if ($enrollment->status !== 'active'
+                || (int) $enrollment->section_id !== (int) $from->id) {
+                throw ValidationException::withMessages([
+                    'from_section_id' => 'الشعبة المصدر يجب أن تطابق الشعبة الحالية لتسجيل الطالب النشط.',
+                ]);
+            }
+
+            if ($from->id === $to->id || !(bool) $to->is_active
+                || (int) $from->branch_id !== (int) $enrollment->branch_id
+                || (int) $to->branch_id !== (int) $enrollment->branch_id
+                || (int) $from->academic_year_id !== (int) $enrollment->academic_year_id
+                || (int) $to->academic_year_id !== (int) $enrollment->academic_year_id
+                || (int) $from->class_id !== (int) $to->class_id) {
+                throw ValidationException::withMessages([
+                    'to_section_id' => 'الشعب المصدر والهدف يجب أن تكونا من الصف والفرع والسنة نفسها، والهدف نشطاً.',
+                ]);
+            }
+
+            $year = $enrollment->academicYear;
+            if (!$year || $date->lt($year->start_date->copy()->startOfDay())
+                || $date->gt($year->end_date->copy()->endOfDay())
+                || $date->lt(Carbon::parse($enrollment->enrollment_date)->startOfDay())
+                || $date->gt(now()->startOfDay())) {
+                throw ValidationException::withMessages([
+                    'transfer_date' => 'تاريخ النقل يجب أن يقع داخل السنة الدراسية وبعد التسجيل، وألا يكون مستقبلياً.',
+                ]);
+            }
+
+            $lastDate = self::query()->where('enrollment_id', $enrollment->id)->max('transfer_date');
+            if ($lastDate !== null && $date->lte(Carbon::parse($lastDate)->startOfDay())) {
+                throw ValidationException::withMessages([
+                    'transfer_date' => 'يجب أن يكون تاريخ النقل بعد آخر انتقال مسجل.',
+                ]);
+            }
+
             $transfer->branch_id = $enrollment->branch_id;
             $transfer->academic_year_id = $enrollment->academic_year_id;
         });

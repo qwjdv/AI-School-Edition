@@ -110,6 +110,32 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        $transferTargetId = DB::table('sections')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'class_id' => $classId,
+            'academic_year_id' => $academicYearId,
+            'name' => 'Transfer Target',
+            'capacity' => 30,
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        foreach (['2026-08-31', '2027-01-01'] as $invalidTransferDate) {
+            try {
+                EnrollmentTransfer::create([
+                    'enrollment_id' => $enrollmentId,
+                    'from_section_id' => $sectionId,
+                    'to_section_id' => $transferTargetId,
+                    'transfer_date' => $invalidTransferDate,
+                ]);
+                self::fail('يجب رفض انتقال بتاريخ قبل التسجيل أو مستقبلي.');
+            } catch (ValidationException) {
+                $this->assertDatabaseCount('enrollment_transfers', 0);
+            }
+        }
+
         $validAssessmentData = [
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
