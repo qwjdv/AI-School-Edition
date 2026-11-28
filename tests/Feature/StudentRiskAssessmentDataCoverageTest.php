@@ -141,7 +141,7 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         $validAlert = StudentAlert::create([
             'student_id' => $studentId,
             'enrollment_id' => $enrollmentId,
-            'category' => 'general_risk',
+            'category' => 'attendance',
             'severity' => 'warning',
             'title' => 'Keep history',
             'message' => 'History must remain',
