@@ -421,6 +421,24 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        $savedAttendance = AttendanceRecord::query()
+            ->where('enrollment_id', $enrollmentId)
+            ->whereDate('attendance_date', '2026-10-01')
+            ->firstOrFail();
+        try {
+            $savedAttendance->delete();
+            self::fail('يجب منع حذف سجل حضور محفوظ.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('attendance_records', ['id' => $savedAttendance->id]);
+        }
+
+        try {
+            DB::table('attendance_records')->where('id', $savedAttendance->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف سجل الحضور مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('attendance_records', ['id' => $savedAttendance->id]);
+        }
+
         try {
             AttendanceRecord::create([
                 'enrollment_id' => $enrollmentId,
@@ -811,6 +829,20 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
         ]);
         self::assertSame($sectionId, (int) $grade->section_id);
         self::assertSame($academicYearId, (int) $grade->academic_year_id);
+
+        try {
+            $grade->delete();
+            self::fail('يجب منع حذف درجة محفوظة.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('grades', ['id' => $grade->id]);
+        }
+
+        try {
+            DB::table('grades')->where('id', $grade->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف الدرجة مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('grades', ['id' => $grade->id]);
+        }
 
         $exam->exam_date = '2026-10-24';
         try {
