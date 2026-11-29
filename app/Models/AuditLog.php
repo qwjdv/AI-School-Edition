@@ -5,9 +5,25 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Validation\ValidationException;
 
 class AuditLog extends Model
 {
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw ValidationException::withMessages([
+                'audit_log' => 'لا يمكن تعديل سجل التدقيق بعد حفظه.',
+            ]);
+        });
+
+        static::deleting(function (): void {
+            throw ValidationException::withMessages([
+                'audit_log' => 'لا يمكن حذف سجل التدقيق بعد حفظه.',
+            ]);
+        });
+    }
+
     public $timestamps = false;
 
     protected $fillable = [
