@@ -48,6 +48,28 @@ class EnrollmentTransferServiceTest extends TestCase
         ]);
     }
 
+    public function test_direct_model_transfer_creation_updates_enrollment_atomically(): void
+    {
+        $scope = $this->school();
+
+        $transfer = \App\Models\EnrollmentTransfer::create([
+            'enrollment_id' => $scope['enrollment'],
+            'from_section_id' => $scope['current_section'],
+            'to_section_id' => $scope['target_section'],
+            'transfer_date' => '2026-10-01',
+            'reason' => 'Direct model transfer',
+        ]);
+
+        self::assertSame($scope['target_section'], (int) Enrollment::query()
+            ->findOrFail($scope['enrollment'])->section_id);
+        $this->assertDatabaseHas('enrollment_transfers', [
+            'id' => $transfer->id,
+            'enrollment_id' => $scope['enrollment'],
+            'from_section_id' => $scope['current_section'],
+            'to_section_id' => $scope['target_section'],
+        ]);
+    }
+
     public function test_enrollment_transfer_history_cannot_be_deleted(): void
     {
         $scope = $this->school();

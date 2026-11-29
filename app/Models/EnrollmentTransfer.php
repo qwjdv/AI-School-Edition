@@ -5,10 +5,37 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
 class EnrollmentTransfer extends Model
 {
+    public function save(array $options = []): bool
+    {
+        if ($this->exists) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(function () use ($options): bool {
+            $enrollment = Enrollment::query()
+                ->whereKey($this->enrollment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            Section::query()
+                ->whereIn('id', [$this->from_section_id, $this->to_section_id])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $saved = parent::save($options);
+
+            $enrollment->update(['section_id' => $this->to_section_id]);
+
+            return $saved;
+        });
+    }
+
     protected static function booted(): void
     {
         static::updating(function (): void {

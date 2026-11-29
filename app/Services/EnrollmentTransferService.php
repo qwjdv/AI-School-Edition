@@ -131,8 +131,6 @@ class EnrollmentTransferService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $enrollment->update(['section_id' => $targetSection->id]);
-
             $student = $enrollment->student()->firstOrFail();
             app(AuditLogService::class)->record(
                 $transfer,
