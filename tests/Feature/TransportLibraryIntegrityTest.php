@@ -203,7 +203,7 @@ class TransportLibraryIntegrityTest extends TestCase
                 ->where('id', $loan->id)
                 ->update(['enrollment_id' => $secondEnrollment]);
             self::fail('يجب أن تمنع قاعدة البيانات تغيير المستعير مباشرة.');
-        } catch (\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             self::assertSame($scope['enrollment'], (int) DB::table('library_loans')
                 ->where('id', $loan->id)
                 ->value('enrollment_id'));
