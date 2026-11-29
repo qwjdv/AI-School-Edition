@@ -156,6 +156,13 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             $this->assertDatabaseHas('student_alerts', ['id' => $validAlert->id]);
         }
 
+        try {
+            DB::table('student_alerts')->where('id', $validAlert->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف سجل التنبيه مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('student_alerts', ['id' => $validAlert->id]);
+        }
+
         $alertEvent = StudentAlertEvent::create([
             'alert_id' => $validAlert->id,
             'event_type' => 'created',
@@ -371,6 +378,20 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             'enrollment_id' => $enrollmentId,
             'category' => 'missing_assessment',
         ]);
+
+        try {
+            $assessment->delete();
+            self::fail('يجب منع حذف تقييم المخاطر المحفوظ.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('student_risk_assessments', ['id' => $assessment->id]);
+        }
+
+        try {
+            DB::table('student_risk_assessments')->where('id', $assessment->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف تقييم المخاطر مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('student_risk_assessments', ['id' => $assessment->id]);
+        }
 
         // The linked enrollment must be inferred from the alert when omitted.
         $alertId = DB::table('student_alerts')
