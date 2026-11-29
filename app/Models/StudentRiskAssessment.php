@@ -11,6 +11,12 @@ class StudentRiskAssessment extends Model
 {
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages([
+                'assessment' => 'لا يمكن حذف تقييم المخاطر المحفوظ؛ يجب الاحتفاظ بتاريخ التقييم.',
+            ]);
+        });
+
         static::saving(function (self $assessment): void {
             $enrollment = Enrollment::query()->findOrFail($assessment->enrollment_id);
 

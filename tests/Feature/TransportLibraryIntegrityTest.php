@@ -139,8 +139,19 @@ class TransportLibraryIntegrityTest extends TestCase
             'status' => 'active',
         ]);
 
-        $this->expectException(ValidationException::class);
-        $assignment->delete();
+        try {
+            $assignment->delete();
+            self::fail('يجب منع حذف سجل تكليف النقل.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('student_transport_assignments', ['id' => $assignment->id]);
+        }
+
+        try {
+            DB::table('student_transport_assignments')->where('id', $assignment->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف سجل تكليف النقل مباشرة.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertDatabaseHas('student_transport_assignments', ['id' => $assignment->id]);
+        }
     }
 
     public function test_library_loan_history_cannot_be_deleted(): void
@@ -167,6 +178,14 @@ class TransportLibraryIntegrityTest extends TestCase
             $loan->delete();
             self::fail('يجب منع حذف سجل الإعارة للحفاظ على حالة النسخة وسجلها التاريخي.');
         } catch (ValidationException) {
+            $this->assertDatabaseHas('library_loans', ['id' => $loan->id]);
+            self::assertSame('loaned', $copy->fresh()->status);
+        }
+
+        try {
+            DB::table('library_loans')->where('id', $loan->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف سجل الإعارة مباشرة.');
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseHas('library_loans', ['id' => $loan->id]);
             self::assertSame('loaned', $copy->fresh()->status);
         }
