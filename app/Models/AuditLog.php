@@ -8,6 +8,21 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class AuditLog extends Model
 {
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw ValidationException::withMessages([
+                'audit_log' => 'لا يمكن تعديل سجل التدقيق بعد حفظه.',
+            ]);
+        });
+
+        static::deleting(function (): void {
+            throw ValidationException::withMessages([
+                'audit_log' => 'لا يمكن حذف سجل التدقيق بعد حفظه.',
+            ]);
+        });
+    }
+
     public $timestamps = false;
 
     protected $fillable = [
