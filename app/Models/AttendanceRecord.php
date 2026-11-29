@@ -9,6 +9,12 @@ class AttendanceRecord extends Model
 {
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                'attendance' => 'لا يمكن حذف سجل حضور محفوظ؛ صحح الحالة بتحديث السجل.',
+            ]);
+        });
+
         static::saving(function (self $record): void {
             app(\App\Services\AcademicIntegrityService::class)->validateAttendanceRecord([
                 'enrollment_id' => $record->enrollment_id,
