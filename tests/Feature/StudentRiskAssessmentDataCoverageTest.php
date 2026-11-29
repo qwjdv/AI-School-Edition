@@ -207,6 +207,13 @@ class StudentRiskAssessmentDataCoverageTest extends TestCase
             $this->assertDatabaseHas('student_interventions', ['id' => $intervention->id]);
         }
 
+        try {
+            DB::table('student_interventions')->where('id', $intervention->id)->delete();
+            self::fail('يجب أن تمنع قاعدة البيانات حذف سجل التدخل مباشرة.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('student_interventions', ['id' => $intervention->id]);
+        }
+
         $transferTargetId = DB::table('sections')->insertGetId([
             'institution_id' => $institutionId,
             'branch_id' => $branchId,
