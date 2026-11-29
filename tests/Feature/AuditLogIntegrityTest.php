@@ -43,10 +43,11 @@ class AuditLogIntegrityTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $actor = User::factory()->create();
         $log = app(AuditLogService::class)->record(
             Student::query()->findOrFail($studentId),
             'student.updated',
-            null,
+            $actor,
             [],
             ['status' => 'active'],
             $institutionId,
@@ -81,5 +82,11 @@ class AuditLogIntegrityTest extends TestCase
         } catch (QueryException) {
             $this->assertDatabaseHas('audit_logs', ['id' => $log->id]);
         }
+
+        $actor->delete();
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $log->id,
+            'actor_user_id' => null,
+        ]);
     }
 }
