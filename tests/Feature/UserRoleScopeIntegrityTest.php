@@ -99,7 +99,7 @@ class UserRoleScopeIntegrityTest extends TestCase
                 'updated_at' => now(),
             ]);
             self::fail('يجب أن تمنع قاعدة البيانات إسناد دور المنصة بنطاق مؤسسة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseCount('user_roles', 0);
         }
     }
@@ -118,7 +118,7 @@ class UserRoleScopeIntegrityTest extends TestCase
         try {
             DB::table('user_roles')->where('user_id', $user->id)->update(['branch_id' => null]);
             self::fail('يجب منع تعديل نطاق إسناد الدور مباشرة بما يخالف نوع الدور.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseHas('user_roles', [
                 'user_id' => $user->id,
                 'role_id' => $role->id,
@@ -129,7 +129,7 @@ class UserRoleScopeIntegrityTest extends TestCase
         try {
             DB::table('roles')->where('id', $role->id)->update(['scope' => 'institution']);
             self::fail('يجب منع تغيير نطاق الدور بما يبطل الإسنادات الموجودة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             self::assertSame('branch', DB::table('roles')->where('id', $role->id)->value('scope'));
         }
     }
