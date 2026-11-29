@@ -154,6 +154,58 @@ class TransportLibraryIntegrityTest extends TestCase
         }
     }
 
+    public function test_library_loan_identity_cannot_be_reassigned_after_creation(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'IDENTITY-'.uniqid(),
+            'status' => 'available',
+        ]);
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+        $secondEnrollment = $this->enrollment($scope);
+
+        try {
+            $loan->enrollment_id = $secondEnrollment;
+            $loan->save();
+            self::fail('يجب منع نقل سجل الإعارة إلى تسجيل طالب آخر.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('library_loans', [
+                'id' => $loan->id,
+                'enrollment_id' => $scope['enrollment'],
+            ]);
+        }
+
+        $loan->refresh();
+        try {
+            $loan->loan_date = '2026-10-02';
+            $loan->save();
+            self::fail('يجب منع تغيير تاريخ الإعارة بعد تسجيلها.');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('library_loans', [
+                'id' => $loan->id,
+                'loan_date' => '2026-10-01',
+            ]);
+        }
+
+        $loan->refresh();
+        $loan->update(['due_date' => '2026-10-20']);
+        self::assertDatabaseHas('library_loans', [
+            'id' => $loan->id,
+            'due_date' => '2026-10-20',
+        ]);
+    }
+
     public function test_library_loan_history_cannot_be_deleted(): void
     {
         $scope = $this->school();
