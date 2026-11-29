@@ -192,18 +192,18 @@ class TransportLibraryIntegrityTest extends TestCase
             $loan->save();
             self::fail('يجب منع تغيير تاريخ الإعارة بعد تسجيلها.');
         } catch (ValidationException) {
-            $this->assertDatabaseHas('library_loans', [
-                'id' => $loan->id,
-                'loan_date' => '2026-10-01',
-            ]);
+            self::assertTrue(DB::table('library_loans')
+                ->where('id', $loan->id)
+                ->whereDate('loan_date', '2026-10-01')
+                ->exists());
         }
 
         $loan->refresh();
         $loan->update(['due_date' => '2026-10-20']);
-        self::assertDatabaseHas('library_loans', [
-            'id' => $loan->id,
-            'due_date' => '2026-10-20',
-        ]);
+        self::assertTrue(DB::table('library_loans')
+            ->where('id', $loan->id)
+            ->whereDate('due_date', '2026-10-20')
+            ->exists());
     }
 
     public function test_library_loan_history_cannot_be_deleted(): void
