@@ -192,7 +192,7 @@ class TransportLibraryIntegrityTest extends TestCase
                 ->where('id', $copy->id)
                 ->update(['book_id' => $otherBook]);
             self::fail('يجب أن تمنع قاعدة البيانات إعادة ربط النسخة بكتاب آخر مباشرة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             self::assertSame($scope['book'], (int) DB::table('library_book_copies')
                 ->where('id', $copy->id)
                 ->value('book_id'));
