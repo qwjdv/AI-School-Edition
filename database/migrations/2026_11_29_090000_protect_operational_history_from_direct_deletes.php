@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     private const TABLES = [
+        'student_alerts',
+        'student_risk_assessments',
         'student_interventions',
         'student_transport_assignments',
         'library_loans',
