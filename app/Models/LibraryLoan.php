@@ -31,10 +31,15 @@ class LibraryLoan extends Model
         }
 
         return DB::transaction(function () use ($options, $loanDate): bool {
-            if ($this->exists && $this->isDirty('copy_id')) {
-                throw ValidationException::withMessages([
-                    'copy_id' => 'لا يمكن تغيير نسخة الكتاب بعد إنشاء سجل الإعارة؛ أنشئ سجلًا جديدًا بعد إرجاع النسخة.',
-                ]);
+            if ($this->exists) {
+                $immutableFields = ['enrollment_id', 'branch_id', 'academic_year_id', 'copy_id', 'loan_date'];
+                $changedIdentityFields = array_intersect(array_keys($this->getDirty()), $immutableFields);
+
+                if ($changedIdentityFields !== []) {
+                    throw ValidationException::withMessages([
+                        'loan' => 'لا يمكن تغيير هوية سجل الإعارة بعد إنشائه؛ يشمل ذلك المستعير والفرع والسنة الدراسية والنسخة وتاريخ الإعارة.',
+                    ]);
+                }
             }
 
             $copy = LibraryBookCopy::query()->whereKey($this->copy_id)->lockForUpdate()->firstOrFail();
