@@ -149,7 +149,7 @@ class TransportLibraryIntegrityTest extends TestCase
         try {
             DB::table('student_transport_assignments')->where('id', $assignment->id)->delete();
             self::fail('يجب أن تمنع قاعدة البيانات حذف سجل تكليف النقل مباشرة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseHas('student_transport_assignments', ['id' => $assignment->id]);
         }
     }
@@ -185,7 +185,7 @@ class TransportLibraryIntegrityTest extends TestCase
         try {
             DB::table('library_loans')->where('id', $loan->id)->delete();
             self::fail('يجب أن تمنع قاعدة البيانات حذف سجل الإعارة مباشرة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             $this->assertDatabaseHas('library_loans', ['id' => $loan->id]);
             self::assertSame('loaned', $copy->fresh()->status);
         }
