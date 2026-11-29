@@ -154,6 +154,51 @@ class TransportLibraryIntegrityTest extends TestCase
         }
     }
 
+    public function test_book_copy_cannot_be_reassigned_after_loan_history_exists(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'COPY-HISTORY-'.uniqid(),
+            'status' => 'available',
+        ]);
+        LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+        $otherBook = DB::table('library_books')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'title' => 'Another Book',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            $copy->update(['book_id' => $otherBook]);
+            self::fail('يجب منع تغيير الكتاب المرتبط بنسخة لها سجل إعارات.');
+        } catch (ValidationException) {
+            self::assertSame($scope['book'], (int) $copy->fresh()->book_id);
+        }
+
+        try {
+            DB::table('library_book_copies')
+                ->where('id', $copy->id)
+                ->update(['book_id' => $otherBook]);
+            self::fail('يجب أن تمنع قاعدة البيانات إعادة ربط النسخة بكتاب آخر مباشرة.');
+        } catch (\Illuminate\Database\QueryException) {
+            self::assertSame($scope['book'], (int) DB::table('library_book_copies')
+                ->where('id', $copy->id)
+                ->value('book_id'));
+        }
+    }
+
     public function test_library_loan_identity_cannot_be_reassigned_after_creation(): void
     {
         $scope = $this->school();

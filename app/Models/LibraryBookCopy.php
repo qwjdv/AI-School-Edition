@@ -17,6 +17,14 @@ class LibraryBookCopy extends Model
         return DB::transaction(function () use ($options): bool {
             if ($this->exists) {
                 self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+                if ($this->isDirty('book_id') && LibraryLoan::query()
+                    ->where('copy_id', $this->getKey())
+                    ->exists()) {
+                    throw ValidationException::withMessages([
+                        'book_id' => 'لا يمكن تغيير الكتاب المرتبط بنسخة لها سجل إعارات؛ أنشئ نسخة جديدة للكتاب الآخر.',
+                    ]);
+                }
             }
 
             $hasActiveLoan = LibraryLoan::query()
