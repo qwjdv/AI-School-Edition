@@ -10,6 +10,12 @@ class Grade extends Model
 {
     protected static function booted(): void
     {
+        static::deleting(function (): void {
+            throw ValidationException::withMessages([
+                'grade' => 'لا يمكن حذف درجة محفوظة؛ صحح الدرجة بتحديثها مع الاحتفاظ بسجلها.',
+            ]);
+        });
+
         static::saving(function (Grade $grade): void {
             $exam = Exam::query()->findOrFail($grade->exam_id);
             $enrollment = Enrollment::query()->findOrFail($grade->enrollment_id);
