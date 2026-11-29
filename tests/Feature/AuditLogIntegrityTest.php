@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\AuditLog;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,10 +43,11 @@ class AuditLogIntegrityTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $actor = User::factory()->create();
         $log = app(AuditLogService::class)->record(
             Student::query()->findOrFail($studentId),
             'student.updated',
-            null,
+            $actor,
             [],
             ['status' => 'active'],
             $institutionId,
@@ -81,5 +82,11 @@ class AuditLogIntegrityTest extends TestCase
         } catch (QueryException) {
             $this->assertDatabaseHas('audit_logs', ['id' => $log->id]);
         }
+
+        $actor->delete();
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $log->id,
+            'actor_user_id' => null,
+        ]);
     }
 }
