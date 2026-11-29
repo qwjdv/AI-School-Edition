@@ -83,6 +83,57 @@ class UserRoleScopeIntegrityTest extends TestCase
         ]);
     }
 
+    public function test_database_rejects_direct_role_assignment_with_mismatched_scope(): void
+    {
+        $scope = $this->school();
+        $user = User::factory()->create();
+        $role = $this->role('platform');
+
+        try {
+            DB::table('user_roles')->insert([
+                'user_id' => $user->id,
+                'role_id' => $role->id,
+                'institution_id' => $scope['institution'],
+                'branch_id' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            self::fail('يجب أن تمنع قاعدة البيانات إسناد دور المنصة بنطاق مؤسسة.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertDatabaseCount('user_roles', 0);
+        }
+    }
+
+    public function test_database_prevents_scope_changes_that_invalidate_existing_role_assignments(): void
+    {
+        $scope = $this->school();
+        $user = User::factory()->create();
+        $role = $this->role('branch');
+
+        $user->roles()->attach($role->id, [
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+        ]);
+
+        try {
+            DB::table('user_roles')->where('user_id', $user->id)->update(['branch_id' => null]);
+            self::fail('يجب منع تعديل نطاق إسناد الدور مباشرة بما يخالف نوع الدور.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertDatabaseHas('user_roles', [
+                'user_id' => $user->id,
+                'role_id' => $role->id,
+                'branch_id' => $scope['branch'],
+            ]);
+        }
+
+        try {
+            DB::table('roles')->where('id', $role->id)->update(['scope' => 'institution']);
+            self::fail('يجب منع تغيير نطاق الدور بما يبطل الإسنادات الموجودة.');
+        } catch (\Illuminate\Database\QueryException) {
+            self::assertSame('branch', DB::table('roles')->where('id', $role->id)->value('scope'));
+        }
+    }
+
     private function role(string $scope): Role
     {
         return Role::create([

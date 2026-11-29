@@ -15,10 +15,9 @@ class StudentAccessRelationshipTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_institution_bound_platform_role_cannot_view_global_alerts(): void
+    public function test_database_rejects_institution_bound_platform_role_assignments(): void
     {
-        $localScope = $this->schoolScope();
-        $otherScope = $this->schoolScope();
+        $scope = $this->schoolScope();
         $user = User::factory()->create();
 
         $roleId = DB::table('roles')->insertGetId([
@@ -29,51 +28,23 @@ class StudentAccessRelationshipTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $permissionId = DB::table('permissions')->insertGetId([
-            'name' => 'View alerts',
-            'slug' => 'alerts.view',
-            'module' => 'alerts',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        DB::table('role_permissions')->insert([
-            'role_id' => $roleId,
-            'permission_id' => $permissionId,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        DB::table('user_roles')->insert([
-            'user_id' => $user->id,
-            'role_id' => $roleId,
-            'institution_id' => $localScope['institution'],
-            'branch_id' => null,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
-        $localStudent = $this->student($localScope, 'ST-LOCAL-ALERT');
-        $remoteStudent = $this->student($otherScope, 'ST-REMOTE-ALERT');
-
-        foreach ([$localStudent, $remoteStudent] as $studentId) {
-            DB::table('student_alerts')->insert([
-                'student_id' => $studentId,
-                'category' => 'general_risk',
-                'severity' => 'warning',
-                'title' => 'Scope test alert',
-                'message' => 'Alert visibility scope test',
-                'status' => 'new',
-                'detected_at' => now(),
+        try {
+            DB::table('user_roles')->insert([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+                'institution_id' => $scope['institution'],
+                'branch_id' => null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            self::fail('يجب منع إسناد دور المنصة ضمن نطاق مؤسسة محددة.');
+        } catch (\Illuminate\Database\QueryException) {
+            $this->assertDatabaseMissing('user_roles', [
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+            ]);
         }
-
-        $visibleStudentIds = app(StudentAlertQueryService::class)
-            ->forUser($user)
-            ->pluck('student_id')
-            ->all();
-
-        self::assertSame([$localStudent], array_map('intval', $visibleStudentIds));
     }
 
     public function test_teacher_can_access_only_students_in_assigned_sections(): void

@@ -394,8 +394,8 @@ The migrations and model hooks currently enforce these core rules:
 - A student has at most one enrollment per academic year.
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
-- Student alert events and intervention history are append-only: application deletion hooks and restrictive foreign keys prevent removing event records or deleting an alert that still has event history.
-- A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Transfers are date-ordered; two transfers for the same enrollment cannot share a date. Eloquent deletion of transfer history is blocked because it is required to reconstruct historical section membership.
+- Student alert events are immutable and append-only: Eloquent guards and SQLite/MySQL triggers prevent updating or deleting events, including direct SQL operations. Intervention records cannot be deleted through Eloquent; update their lifecycle status to preserve the record.
+- A grade is tied to the exam's section and year, and the student's enrollment must have covered that section on the exam date. Once grades exist, an exam's institution, section, subject, year, term, and date cannot be changed; its total marks cannot be reduced below an existing grade. Transfers are date-ordered; two transfers for the same enrollment cannot share a date. Transfer history is immutable at both the Eloquent and database-trigger levels because it is required to reconstruct historical section membership.
 - Academic-year and term date ranges are validated when saved. Existing terms, enrollments, exams, attendance, transfers, enrollment-linked behavior, transport assignments, library loan dates, and timetable effective periods prevent shrinking a year around them; existing exams prevent shrinking their term around them. Exams must fall inside both ranges.
 - Attendance and enrollment-linked behavior observations must fall within the enrollment's academic-year period; both are rejected when dated before the student's enrollment. Attendance also cannot have check-out earlier than check-in.
 - Enrollment transfers must fall within the academic-year period, occur after enrollment, and use strictly increasing dates; two transfers for the same enrollment cannot share a date.
@@ -409,7 +409,7 @@ The migrations and model hooks currently enforce these core rules:
 
 Some protections are enforced in the application layer and are not expressed as ordinary foreign keys or database cross-table constraints:
 
-- Role-scope consistency is validated by the custom Eloquent pivot on role attach/sync operations. The database does not have a cross-table scope constraint, so direct SQL writes bypass this protection.
+- Role-scope consistency is validated by the custom Eloquent pivot and SQLite/MySQL triggers on direct `user_roles` inserts/updates. A role's scope cannot be changed if existing assignments would become invalid; the composite branch foreign key also ensures branch/institution consistency.
 - Audit old/new JSON payloads recursively redact credentials and personal identifiers such as email, phone, national ID, address, and birth date.
 
 These are service-layer responsibilities to complete before exposing the corresponding write operations in the UI/API. Model hooks and custom pivots protect individual Eloquent model and pivot writes, including history deletion guards and audit-payload redaction. Direct SQL and bulk query-builder operations (such as `DB::table(...)->update()` or `Model::query()->delete()`) bypass model events and must be limited to migrations and controlled maintenance.
@@ -418,7 +418,7 @@ These are service-layer responsibilities to complete before exposing the corresp
 
 - Attendance is stored against the enrollment, not a separate section column. A section-specific historical report derives the student's section from the dated transfer history.
 - Behavior observations may be linked to an enrollment or recorded as general student observations. Enrollment-linked observations are date-validated against the enrollment and its academic year; the risk assessment currently uses enrollment-linked observations only.
-- Soft-deleting a guardian does not physically remove guardian-student pivot history; access queries must continue to respect the guardian's active/deleted state.
+- Soft-deleting a guardian does not physically remove guardian-student pivot history. Database triggers clear the primary flag and notification permission on those links, allowing a replacement primary guardian while preserving the historical relationship; access queries must continue to respect the guardian's active/deleted state.
 
 ## Verification
 
