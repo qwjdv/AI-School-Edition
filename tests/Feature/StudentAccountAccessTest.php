@@ -71,7 +71,6 @@ class StudentAccountAccessTest extends TestCase
     public function test_student_account_is_unique_within_an_institution_but_can_be_reused_across_institutions(): void
     {
         $firstScope = $this->schoolScope();
-        $secondScope = $this->schoolScope();
         $user = User::factory()->create();
 
         $this->student($firstScope, $user->id, 'ST-FIRST-INSTITUTION');
