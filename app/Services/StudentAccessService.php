@@ -44,6 +44,11 @@ class StudentAccessService
             return true;
         }
 
+        if (in_array('student', $roles, true)
+            && (int) $student->user_id === (int) $user->id) {
+            return true;
+        }
+
         if (in_array('parent', $roles, true)
             && $student->guardians()
                 ->where('guardians.user_id', $user->id)
@@ -52,9 +57,9 @@ class StudentAccessService
             return true;
         }
 
-        $rolesBeyondParent = array_diff($roles, ['parent']);
+        $rolesBeyondRelationship = array_diff($roles, ['parent', 'student']);
 
-        if ($roles !== [] && $rolesBeyondParent === []) {
+        if ($roles !== [] && $rolesBeyondRelationship === []) {
             return false;
         }
 
@@ -90,7 +95,7 @@ class StudentAccessService
                 }
             }
 
-            if (array_diff($roles, ['parent', 'teacher']) === []) {
+            if (array_diff($roles, ['parent', 'student', 'teacher']) === []) {
                 return false;
             }
         }
