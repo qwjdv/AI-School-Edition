@@ -56,7 +56,7 @@ class TimetableOverlapIntegrityTest extends TestCase
         $scope = $this->schoolScope();
         $assignment = $this->assignment($scope['teacher_one'], $scope['section_one'], $scope);
 
-        $this->entry($assignment, $scope['section_one'], '08:00', '09:00', 'Room 1');
+        $this->entry($assignment, $scope['section_one'], '08:00', '09:00', 'Room 1', '2026-09-01', '2026-10-31');
 
         $adjacent = $this->entry($assignment, $scope['section_one'], '09:00', '10:00', 'Room 1');
 
