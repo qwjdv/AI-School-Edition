@@ -403,6 +403,66 @@ class TransportLibraryIntegrityTest extends TestCase
         }
     }
 
+    public function test_new_borrowed_library_loan_requires_an_active_enrollment(): void
+    {
+        $scope = $this->school();
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'INACTIVE-ENROLLMENT-'.uniqid(),
+            'status' => 'available',
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+    }
+
+    public function test_existing_borrowed_loan_can_be_returned_after_enrollment_is_completed(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'RETURN-AFTER-EXIT-'.uniqid(),
+            'status' => 'available',
+        ]);
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+
+        $loan->update([
+            'status' => 'returned',
+            'returned_at' => '2026-10-10',
+        ]);
+
+        self::assertSame('available', $copy->fresh()->status);
+        self::assertSame('returned', $loan->fresh()->status);
+    }
+
     public function test_library_loan_date_must_fall_within_enrollment_academic_year(): void
     {
         $scope = $this->school();
