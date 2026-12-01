@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Staff;
 use App\Models\TeachingAssignment;
 use App\Models\TimetableEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +50,19 @@ class TimetableOverlapIntegrityTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->entry($secondAssignment, $scope['section_two'], '08:30', '09:30', 'Room 1');
+    }
+
+    public function test_teacher_cannot_be_deactivated_while_active_timetable_entries_exist(): void
+    {
+        $scope = $this->schoolScope();
+        $assignment = $this->assignment($scope['teacher_one'], $scope['section_one'], $scope);
+        $this->entry($assignment, $scope['section_one'], '08:00', '09:00');
+
+        $teacher = Staff::query()->findOrFail($scope['teacher_one']);
+
+        $this->expectException(ValidationException::class);
+
+        $teacher->update(['employment_status' => 'inactive']);
     }
 
     public function test_adjacent_entries_and_non_overlapping_effective_periods_are_allowed(): void
