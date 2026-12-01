@@ -391,7 +391,7 @@ erDiagram
 The migrations and model hooks currently enforce these core rules:
 
 - Branches, sections, staff, students, assignments, transport, and library records are constrained to matching institution/branch scopes through composite foreign keys. Teaching assignments must also use the same academic year as their section.
-- A student has at most one enrollment per academic year.
+- A student has at most one enrollment per academic year. A student profile may be linked to one user account per institution; deleting the user account preserves the student and nulls the account reference. The same user may have student profiles in different institutions. The `student` role is institution-scoped and access is restricted to the linked profile.\n- The seeded role catalogue includes platform/institution/branch administration, academic supervision, teachers, counselors, administrative staff, transport officers, library officers, students, and parents, with module-specific permissions.
 - A student has at most one primary guardian.
 - A school has at most one current academic year; an academic year has at most one current term.
 - Student alerts, risk assessments, interventions, transport assignments, and library loans cannot be deleted through direct SQL; Eloquent deletion guards remain in place. Student alert events are immutable and append-only: Eloquent guards and SQLite/MySQL triggers prevent updating or deleting events. Intervention and transport records use lifecycle/status changes rather than deletion.
