@@ -22,6 +22,11 @@ class Student extends Model
         return ['birth_date' => 'date'];
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function institution(): BelongsTo
     {
         return $this->belongsTo(Institution::class);
