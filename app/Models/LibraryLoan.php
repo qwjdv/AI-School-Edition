@@ -46,6 +46,14 @@ class LibraryLoan extends Model
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
             $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
 
+            if ($this->status === 'borrowed'
+                && (!$this->exists || $this->isDirty('status'))
+                && $enrollment->status !== 'active') {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'لا يمكن إنشاء إعارة نشطة أو إعادة تفعيلها لتسجيل دراسي غير نشط.',
+                ]);
+            }
+
             if (!$loanDate || $loanDate->lt($year->start_date) || $loanDate->gt($year->end_date)
                 || ($enrollment->enrollment_date && $loanDate->lt($enrollment->enrollment_date))) {
                 throw ValidationException::withMessages([
