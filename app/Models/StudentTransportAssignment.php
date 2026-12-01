@@ -29,6 +29,12 @@ class StudentTransportAssignment extends Model
             $vehicle = null;
             $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
 
+            if ($this->status === 'active' && $enrollment->status !== 'active') {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'لا يمكن إسناد النقل النشط إلى تسجيل دراسي غير نشط.',
+                ]);
+            }
+
             if ($this->start_date && $enrollment->enrollment_date
                 && Carbon::parse($this->start_date)->lt($enrollment->enrollment_date)) {
                 throw ValidationException::withMessages(['start_date' => 'لا يمكن بدء النقل قبل تاريخ تسجيل الطالب.']);
