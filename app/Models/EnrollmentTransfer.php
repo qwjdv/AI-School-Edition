@@ -82,6 +82,19 @@ class EnrollmentTransfer extends Model
                 ]);
             }
 
+            $targetEnrollmentCount = Enrollment::query()
+                ->where('section_id', $to->id)
+                ->where('academic_year_id', $enrollment->academic_year_id)
+                ->where('status', 'active')
+                ->whereKeyNot($enrollment->id)
+                ->count();
+
+            if ($targetEnrollmentCount >= (int) $to->capacity) {
+                throw ValidationException::withMessages([
+                    'to_section_id' => 'الشعبة المستهدفة وصلت إلى سعتها الاستيعابية.',
+                ]);
+            }
+
             $lastDate = self::query()->where('enrollment_id', $enrollment->id)->max('transfer_date');
             if ($lastDate !== null && $date->lte(Carbon::parse($lastDate)->startOfDay())) {
                 throw ValidationException::withMessages([
