@@ -26,6 +26,7 @@ class StudentAccessService
         // Only roles assigned in this student's actual scope may affect access.
         $roles = $user->roles()
             ->where('roles.is_active', true)
+            ->whereHas('permissions', fn ($query) => $query->where('permissions.slug', $permissionSlug))
             ->where(function ($query) use ($institutionId, $branchId) {
                 $query->where(fn ($scope) => $scope->where('roles.scope', 'platform')
                     ->whereNull('user_roles.institution_id')
