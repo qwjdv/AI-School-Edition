@@ -126,6 +126,53 @@ class TransportLibraryIntegrityTest extends TestCase
         }
     }
 
+    public function test_active_transport_assignment_requires_an_active_enrollment(): void
+    {
+        $scope = $this->school();
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+
+        $this->expectException(ValidationException::class);
+
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_enrollment_cannot_be_completed_until_active_transport_is_inactivated(): void
+    {
+        $scope = $this->school();
+        $assignment = StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+        $enrollment = Enrollment::query()->findOrFail($scope['enrollment']);
+
+        try {
+            $enrollment->update(['status' => 'completed']);
+            self::fail('يجب منع إنهاء التسجيل ما دام تكليف النقل نشطاً.');
+        } catch (ValidationException) {
+            self::assertSame('active', $enrollment->fresh()->status);
+        }
+
+        $assignment->update(['status' => 'inactive']);
+        $enrollment->update(['status' => 'completed']);
+
+        self::assertSame('completed', $enrollment->fresh()->status);
+    }
+
     public function test_active_transport_assignment_history_cannot_be_deleted(): void
     {
         $scope = $this->school();
