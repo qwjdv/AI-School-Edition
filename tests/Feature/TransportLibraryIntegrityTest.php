@@ -273,6 +273,7 @@ class TransportLibraryIntegrityTest extends TestCase
                 ->value('route_id'));
         }
 
+        $assignment->refresh();
         $assignment->update(['status' => 'inactive', 'end_date' => '2026-10-01']);
         self::assertSame('inactive', $assignment->fresh()->status);
     }
