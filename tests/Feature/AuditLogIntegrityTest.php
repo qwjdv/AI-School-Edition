@@ -174,4 +174,75 @@ class AuditLogIntegrityTest extends TestCase
             'actor_user_id' => null,
         ]);
     }
+
+
+    public function test_audit_service_rejects_cross_institution_context_and_derives_subject_scope(): void
+    {
+        $institutionId = DB::table('institutions')->insertGetId([
+            'name' => 'Subject Institution',
+            'code' => 'SUB-'.uniqid(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $branchId = DB::table('branches')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Subject Branch',
+            'code' => 'SUB-BR',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherInstitutionId = DB::table('institutions')->insertGetId([
+            'name' => 'Other Subject Institution',
+            'code' => 'OTHER-SUB-'.uniqid(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherBranchId = DB::table('branches')->insertGetId([
+            'institution_id' => $otherInstitutionId,
+            'name' => 'Other Subject Branch',
+            'code' => 'OTHER-SUB-BR',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $studentId = DB::table('students')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'student_no' => 'SUBJECT-'.uniqid(),
+            'full_name' => 'Scoped Audit Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $student = Student::query()->findOrFail($studentId);
+        $service = app(AuditLogService::class);
+
+        try {
+            $service->record(
+                $student,
+                'student.updated',
+                null,
+                [],
+                [],
+                $otherInstitutionId,
+                $otherBranchId
+            );
+            self::fail('يجب رفض تسجيل حدث الطالب ضمن مؤسسة وفرع مختلفين.');
+        } catch (\\InvalidArgumentException) {
+            self::assertDatabaseCount('audit_logs', 0);
+        }
+
+        $log = $service->record($student, 'student.updated');
+
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $log->id,
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'actor_user_id' => null,
+        ]);
+    }
 }
