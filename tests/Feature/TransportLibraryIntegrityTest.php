@@ -146,7 +146,6 @@ class TransportLibraryIntegrityTest extends TestCase
             'driver_id' => $driver->id,
             'plate_number' => 'INACTIVE-DRIVER-'.uniqid(),
             'capacity' => 20,
-            'status' => 'active',
         ]);
     }
 
@@ -199,7 +198,6 @@ class TransportLibraryIntegrityTest extends TestCase
             'route_id' => $scope['route'],
             'vehicle_id' => $scope['vehicle'],
             'start_date' => '2026-09-01',
-            'status' => 'active',
         ]);
     }
 
@@ -426,7 +424,6 @@ class TransportLibraryIntegrityTest extends TestCase
             'copy_id' => $copy->id,
             'loan_date' => '2026-10-01',
             'due_date' => '2026-10-15',
-            'status' => 'borrowed',
         ]);
     }
 
