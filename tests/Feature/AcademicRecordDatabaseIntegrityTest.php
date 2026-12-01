@@ -15,10 +15,10 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
     {
         $scope = $this->schoolScope();
         $examId = $this->createExam($scope);
-        $exam = \\App\\Models\\Exam::query()->findOrFail($examId);
+        $exam = \App\Models\\Exam::query()->findOrFail($examId);
         $transactionWasActive = false;
 
-        \\App\\Models\\Exam::saving(function () use (&$transactionWasActive): void {
+        \App\Models\\Exam::saving(function () use (&$transactionWasActive): void {
             $transactionWasActive = DB::transactionLevel() > 0;
         });
 
@@ -34,11 +34,11 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
         $examId = $this->createExam($scope);
         $transactionWasActive = false;
 
-        \\App\\Models\\Grade::saving(function () use (&$transactionWasActive): void {
+        \App\Models\\Grade::saving(function () use (&$transactionWasActive): void {
             $transactionWasActive = DB::transactionLevel() > 0;
         });
 
-        \\App\\Models\\Grade::create([
+        \App\Models\\Grade::create([
             'exam_id' => $examId,
             'enrollment_id' => $scope['enrollment_id'],
             'marks_obtained' => 85,
