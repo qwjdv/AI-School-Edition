@@ -89,4 +89,89 @@ class AuditLogIntegrityTest extends TestCase
             'actor_user_id' => null,
         ]);
     }
+
+
+    public function test_audit_references_only_allow_nullification_and_foreign_key_deletion(): void
+    {
+        $institutionId = DB::table('institutions')->insertGetId([
+            'name' => 'Audit Reference School',
+            'code' => 'AUD-REF-'.uniqid(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherInstitutionId = DB::table('institutions')->insertGetId([
+            'name' => 'Other Audit School',
+            'code' => 'AUD-OTHER-'.uniqid(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $branchId = DB::table('branches')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Audit Branch',
+            'code' => 'AUD-BR',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherBranchId = DB::table('branches')->insertGetId([
+            'institution_id' => $otherInstitutionId,
+            'name' => 'Other Audit Branch',
+            'code' => 'AUD-OTHER-BR',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $actor = User::factory()->create();
+        $otherActor = User::factory()->create();
+
+        $logId = DB::table('audit_logs')->insertGetId([
+            'institution_id' => $institutionId,
+            'branch_id' => $branchId,
+            'actor_user_id' => $actor->id,
+            'event' => 'student.updated',
+            'auditable_type' => Student::class,
+            'auditable_id' => 999999,
+            'occurred_at' => now(),
+        ]);
+
+        foreach ([
+            'institution_id' => $otherInstitutionId,
+            'branch_id' => $otherBranchId,
+            'actor_user_id' => $otherActor->id,
+        ] as $column => $replacement) {
+            try {
+                DB::table('audit_logs')->where('id', $logId)->update([$column => $replacement]);
+                self::fail("يجب منع إعادة ربط مرجع سجل التدقيق: {$column}.");
+            } catch (QueryException) {
+                $this->assertDatabaseHas('audit_logs', [
+                    'id' => $logId,
+                    $column => match ($column) {
+                        'institution_id' => $institutionId,
+                        'branch_id' => $branchId,
+                        'actor_user_id' => $actor->id,
+                    },
+                ]);
+            }
+        }
+
+        DB::table('branches')->where('id', $branchId)->delete();
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $logId,
+            'institution_id' => $institutionId,
+            'branch_id' => null,
+            'actor_user_id' => $actor->id,
+        ]);
+
+        DB::table('institutions')->where('id', $institutionId)->delete();
+        $actor->delete();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'id' => $logId,
+            'institution_id' => null,
+            'branch_id' => null,
+            'actor_user_id' => null,
+        ]);
+    }
 }
