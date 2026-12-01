@@ -228,6 +228,56 @@ class TransportLibraryIntegrityTest extends TestCase
         self::assertSame('completed', $enrollment->fresh()->status);
     }
 
+    public function test_transport_assignment_identity_cannot_be_reassigned(): void
+    {
+        $scope = $this->school();
+        $assignment = StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'stop_id' => $scope['stop'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+        $secondEnrollment = $this->enrollment($scope);
+
+        try {
+            $assignment->enrollment_id = $secondEnrollment;
+            $assignment->save();
+            self::fail('يجب منع نقل سجل تكليف النقل إلى تسجيل طالب آخر.');
+        } catch (ValidationException) {
+            self::assertSame($scope['enrollment'], (int) $assignment->fresh()->enrollment_id);
+        }
+
+        $otherRoute = DB::table('transport_routes')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'name' => 'Other Route',
+            'code' => 'R-'.uniqid(),
+            'direction' => 'round_trip',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            DB::table('student_transport_assignments')
+                ->where('id', $assignment->id)
+                ->update(['route_id' => $otherRoute]);
+            self::fail('يجب أن تمنع قاعدة البيانات تغيير المسار في السجل التاريخي مباشرة.');
+        } catch (\Illuminate\Database\QueryException) {
+            self::assertSame($scope['route'], (int) DB::table('student_transport_assignments')
+                ->where('id', $assignment->id)
+                ->value('route_id'));
+        }
+
+        $assignment->refresh();
+        $assignment->update(['status' => 'inactive', 'end_date' => '2026-10-01']);
+        self::assertSame('inactive', $assignment->fresh()->status);
+    }
+
     public function test_active_transport_assignment_history_cannot_be_deleted(): void
     {
         $scope = $this->school();

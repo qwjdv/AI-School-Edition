@@ -28,6 +28,25 @@ class StudentTransportAssignment extends Model
         }
 
         return DB::transaction(function () use ($options): bool {
+            if ($this->exists) {
+                $immutableFields = [
+                    'enrollment_id',
+                    'branch_id',
+                    'academic_year_id',
+                    'route_id',
+                    'vehicle_id',
+                    'stop_id',
+                    'start_date',
+                ];
+                $changedIdentityFields = array_intersect(array_keys($this->getDirty()), $immutableFields);
+
+                if ($changedIdentityFields !== []) {
+                    throw ValidationException::withMessages([
+                        'assignment' => 'لا يمكن تغيير هوية تكليف النقل بعد إنشائه؛ أنشئ تكليفاً جديداً بعد إيقاف التكليف السابق.',
+                    ]);
+                }
+            }
+
             $route = TransportRoute::query()->whereKey($this->route_id)->lockForUpdate()->firstOrFail();
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
             $vehicle = null;
