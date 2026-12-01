@@ -59,7 +59,7 @@ class StudentInterventionAccessTest extends TestCase
         $scope = $this->schoolScope();
         $otherBranch = $this->branch($scope['institution'], 'OTHER');
         $user = User::factory()->create();
-        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $this->assignRole($user, $scope, ['interventions.view', 'interventions.manage']);
 
         $student = $this->student($scope['institution'], $otherBranch);
         $intervention = DB::table('student_interventions')->insertGetId([
@@ -77,11 +77,81 @@ class StudentInterventionAccessTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_user_without_risk_review_permission_cannot_create_intervention(): void
+    public function test_parent_with_risk_view_permission_cannot_view_internal_interventions(): void
     {
         $scope = $this->schoolScope();
         $user = User::factory()->create();
-        $this->assignRole($user, $scope, ['risk.view']);
+        $now = now();
+
+        $roleId = DB::table('roles')->insertGetId([
+            'name' => 'Parent',
+            'slug' => 'parent',
+            'scope' => 'institution',
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $permissionId = DB::table('permissions')->insertGetId([
+            'name' => 'View risk',
+            'slug' => 'risk.view',
+            'module' => 'student_success',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId,
+            'permission_id' => $permissionId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('user_roles')->insert([
+            'user_id' => $user->id,
+            'role_id' => $roleId,
+            'institution_id' => $scope['institution'],
+            'branch_id' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $guardianId = DB::table('guardians')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'user_id' => $user->id,
+            'full_name' => 'Parent User',
+            'phone' => '700000000',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $studentId = $this->student($scope['institution'], $scope['branch']);
+        DB::table('guardian_student')->insert([
+            'institution_id' => $scope['institution'],
+            'student_id' => $studentId,
+            'guardian_id' => $guardianId,
+            'relationship' => 'parent',
+            'is_primary' => true,
+            'can_receive_notifications' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $interventionId = DB::table('student_interventions')->insertGetId([
+            'student_id' => $studentId,
+            'intervention_type' => 'counseling',
+            'title' => 'Internal counseling notes',
+            'status' => 'planned',
+            'effectiveness' => 'unknown',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->actingAs($user)
+            ->getJson(route('student-interventions.show', $interventionId))
+            ->assertForbidden();
+    }
+
+    public function test_user_without_intervention_manage_permission_cannot_create_intervention(): void
+    {
+        $scope = $this->schoolScope();
+        $user = User::factory()->create();
+        $this->assignRole($user, $scope, ['interventions.view']);
         $student = $this->student($scope['institution'], $scope['branch']);
 
         $this->actingAs($user)
@@ -98,7 +168,7 @@ class StudentInterventionAccessTest extends TestCase
     {
         $scope = $this->schoolScope();
         $user = User::factory()->create();
-        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $this->assignRole($user, $scope, ['interventions.view', 'interventions.manage']);
         $student = $this->student($scope['institution'], $scope['branch']);
 
         $this->actingAs($user)
@@ -127,7 +197,7 @@ class StudentInterventionAccessTest extends TestCase
     {
         $scope = $this->schoolScope();
         $user = User::factory()->create();
-        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $this->assignRole($user, $scope, ['interventions.view', 'interventions.manage']);
         $student = $this->student($scope['institution'], $scope['branch']);
         $now = now();
 
@@ -189,7 +259,7 @@ class StudentInterventionAccessTest extends TestCase
     {
         $scope = $this->schoolScope();
         $user = User::factory()->create();
-        $this->assignRole($user, $scope, ['risk.view', 'risk.review']);
+        $this->assignRole($user, $scope, ['interventions.view', 'interventions.manage']);
         $student = $this->student($scope['institution'], $scope['branch']);
         $now = now();
 
