@@ -400,8 +400,8 @@ class AcademicIntegrityService
             $query = TimetableEntry::query()
                 ->where('is_active', true)
                 ->where('day_of_week', $validated['day_of_week'])
-                ->where('starts_at', '<', $validated['ends_at'])
-                ->where('ends_at', '>', $validated['starts_at']);
+                ->whereTime('starts_at', '<', $validated['ends_at'])
+                ->whereTime('ends_at', '>', $validated['starts_at']);
 
             if (!empty($validated['effective_until'])) {
                 $query->where(function ($q) use ($validated) {
