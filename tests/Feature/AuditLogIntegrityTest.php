@@ -232,7 +232,7 @@ class AuditLogIntegrityTest extends TestCase
                 $otherBranchId
             );
             self::fail('يجب رفض تسجيل حدث الطالب ضمن مؤسسة وفرع مختلفين.');
-        } catch (\\InvalidArgumentException) {
+        } catch (\InvalidArgumentException) {
             self::assertDatabaseCount('audit_logs', 0);
         }
 
