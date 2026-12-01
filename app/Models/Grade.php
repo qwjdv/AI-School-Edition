@@ -5,9 +5,58 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class Grade extends Model
 {
+    /**
+     * Lock both old and new exam/enrollment scopes in a stable order.
+     * Transfers and exam edits use the same parent-row locks, so historical
+     * section validation and grade bounds cannot race those operations.
+     */
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options): bool {
+            $examIds = array_values(array_unique(array_filter([
+                $this->exists ? $this->getOriginal('exam_id') : null,
+                $this->exam_id,
+            ])));
+            sort($examIds);
+
+            $enrollmentIds = array_values(array_unique(array_filter([
+                $this->exists ? $this->getOriginal('enrollment_id') : null,
+                $this->enrollment_id,
+            ])));
+            sort($enrollmentIds);
+
+            if ($examIds !== []) {
+                $lockedExams = Exam::query()
+                    ->whereIn('id', $examIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($lockedExams->count() !== count($examIds)) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+            }
+
+            if ($enrollmentIds !== []) {
+                $lockedEnrollments = Enrollment::query()
+                    ->whereIn('id', $enrollmentIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($lockedEnrollments->count() !== count($enrollmentIds)) {
+                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                }
+            }
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (): void {
