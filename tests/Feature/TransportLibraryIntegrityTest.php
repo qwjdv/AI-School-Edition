@@ -267,7 +267,7 @@ class TransportLibraryIntegrityTest extends TestCase
                 ->where('id', $assignment->id)
                 ->update(['route_id' => $otherRoute]);
             self::fail('يجب أن تمنع قاعدة البيانات تغيير المسار في السجل التاريخي مباشرة.');
-        } catch (\\Illuminate\\Database\\QueryException) {
+        } catch (\Illuminate\Database\QueryException) {
             self::assertSame($scope['route'], (int) DB::table('student_transport_assignments')
                 ->where('id', $assignment->id)
                 ->value('route_id'));
