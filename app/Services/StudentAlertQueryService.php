@@ -56,6 +56,19 @@ class StudentAlertQueryService
                     continue;
                 }
 
+                if ($role->slug === 'student') {
+                    $visible->orWhereHas('student', function (Builder $students) use ($user, $institutionId, $branchId, $role) {
+                        $students->where('institution_id', $institutionId)
+                            ->where('user_id', $user->id);
+
+                        if ($role->scope === 'branch') {
+                            $students->where('branch_id', $branchId);
+                        }
+                    });
+
+                    continue;
+                }
+
                 if ($role->slug === 'teacher') {
                     if (!$branchId) {
                         continue;

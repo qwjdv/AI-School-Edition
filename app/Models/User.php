@@ -61,6 +61,11 @@ class User extends Authenticatable
             ->exists();
     }
 
+    public function students(): HasMany
+    {
+        return $this->hasMany(Student::class);
+    }
+
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class, 'recorded_by');

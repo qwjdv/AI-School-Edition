@@ -13,13 +13,18 @@ class Student extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'institution_id', 'branch_id', 'student_no', 'full_name', 'gender',
+        'user_id', 'institution_id', 'branch_id', 'student_no', 'full_name', 'gender',
         'birth_date', 'nationality', 'phone', 'address', 'photo_path', 'status', 'notes',
     ];
 
     protected function casts(): array
     {
         return ['birth_date' => 'date'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function institution(): BelongsTo
