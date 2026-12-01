@@ -30,26 +30,14 @@ class Grade extends Model
             sort($enrollmentIds);
 
             if ($examIds !== []) {
-                $lockedExams = Exam::query()
-                    ->whereIn('id', $examIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
-
-                if ($lockedExams->count() !== count($examIds)) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                foreach ($examIds as $examId) {
+                    Exam::query()->whereKey($examId)->lockForUpdate()->firstOrFail();
                 }
             }
 
             if ($enrollmentIds !== []) {
-                $lockedEnrollments = Enrollment::query()
-                    ->whereIn('id', $enrollmentIds)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
-
-                if ($lockedEnrollments->count() !== count($enrollmentIds)) {
-                    throw new \Illuminate\Database\Eloquent\ModelNotFoundException();
+                foreach ($enrollmentIds as $enrollmentId) {
+                    Enrollment::query()->whereKey($enrollmentId)->lockForUpdate()->firstOrFail();
                 }
             }
 
