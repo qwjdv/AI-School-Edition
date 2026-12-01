@@ -19,6 +19,10 @@ class StudentTransportAssignment extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'active';
+        }
+
         if (!$this->start_date || ($this->end_date && Carbon::parse($this->end_date)->lt(Carbon::parse($this->start_date)))) {
             throw ValidationException::withMessages(['end_date' => 'يجب إدخال تاريخ بداية صحيح، وألا يسبق تاريخ الانتهاء تاريخ البداية.']);
         }
