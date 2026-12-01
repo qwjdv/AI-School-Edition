@@ -133,6 +133,45 @@ class StudentAlertLifecycleServiceTest extends TestCase
         }
     }
 
+    public function test_alert_event_history_cannot_be_updated_directly(): void
+    {
+        $scope = $this->alertScope();
+        $actor = User::factory()->create();
+        app(StudentAlertLifecycleService::class)->acknowledge($scope['alert'], $actor->id);
+        $eventId = DB::table('student_alert_events')
+            ->where('alert_id', $scope['alert']->id)
+            ->value('id');
+
+        $this->expectException(QueryException::class);
+
+        DB::table('student_alert_events')
+            ->where('id', $eventId)
+            ->update(['note' => 'tampered']);
+    }
+
+    public function test_alert_event_history_cannot_be_deleted_directly(): void
+    {
+        $scope = $this->alertScope();
+        $actor = User::factory()->create();
+        app(StudentAlertLifecycleService::class)->acknowledge($scope['alert'], $actor->id);
+        $eventId = DB::table('student_alert_events')
+            ->where('alert_id', $scope['alert']->id)
+            ->value('id');
+
+        $this->expectException(QueryException::class);
+
+        DB::table('student_alert_events')->where('id', $eventId)->delete();
+    }
+
+    public function test_alert_cannot_be_deleted_directly(): void
+    {
+        $scope = $this->alertScope();
+
+        $this->expectException(QueryException::class);
+
+        DB::table('student_alerts')->where('id', $scope['alert']->id)->delete();
+    }
+
     public function test_assignment_requires_an_active_branch_staff_account_with_alert_permission(): void
     {
         $scope = $this->alertScope();
