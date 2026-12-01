@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Enrollment;
 use App\Models\LibraryBookCopy;
 use App\Models\LibraryLoan;
 use App\Models\StudentTransportAssignment;
