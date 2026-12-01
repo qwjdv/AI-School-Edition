@@ -12,18 +12,18 @@ class StudentInterventionPolicy
     public function view(User $user, StudentIntervention $intervention): bool
     {
         return $intervention->student !== null
-            && app(StudentAccessService::class)->canAccess($user, $intervention->student, 'risk.view');
+            && app(StudentAccessService::class)->canAccess($user, $intervention->student, 'interventions.view');
     }
 
     public function create(User $user, Student $student): bool
     {
-        return app(StudentAccessService::class)->canAccess($user, $student, 'risk.review');
+        return app(StudentAccessService::class)->canAccess($user, $student, 'interventions.manage');
     }
 
     public function update(User $user, StudentIntervention $intervention): bool
     {
         return $intervention->student !== null
-            && app(StudentAccessService::class)->canAccess($user, $intervention->student, 'risk.review');
+            && app(StudentAccessService::class)->canAccess($user, $intervention->student, 'interventions.manage');
     }
 
     public function start(User $user, StudentIntervention $intervention): bool
@@ -49,11 +49,11 @@ class StudentInterventionPolicy
 
         $access = app(StudentAccessService::class);
 
-        if (!$access->canAccess($user, $intervention->student, 'risk.view')) {
+        if (!$access->canAccess($user, $intervention->student, 'interventions.view')) {
             return false;
         }
 
         return (int) $intervention->assigned_to === (int) $user->id
-            || $access->canAccess($user, $intervention->student, 'risk.review');
+            || $access->canAccess($user, $intervention->student, 'interventions.manage');
     }
 }
