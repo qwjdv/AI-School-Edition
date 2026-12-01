@@ -80,6 +80,19 @@ class StudentAccountAccessTest extends TestCase
         $this->student($firstScope, $user->id, 'ST-DUPLICATE-INSTITUTION');
     }
 
+    public function test_student_account_can_have_a_profile_in_a_different_institution(): void
+    {
+        $firstScope = $this->schoolScope();
+        $secondScope = $this->schoolScope();
+        $user = User::factory()->create();
+
+        $firstStudent = $this->student($firstScope, $user->id, 'ST-FIRST-INSTITUTION');
+        $secondStudent = $this->student($secondScope, $user->id, 'ST-SECOND-INSTITUTION');
+
+        $this->assertDatabaseHas('students', ['id' => $firstStudent, 'user_id' => $user->id]);
+        $this->assertDatabaseHas('students', ['id' => $secondStudent, 'user_id' => $user->id]);
+    }
+
     public function test_deleting_a_student_user_account_preserves_the_student_record(): void
     {
         $scope = $this->schoolScope();
