@@ -16,10 +16,11 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
         $scope = $this->schoolScope();
         $examId = $this->createExam($scope);
         $exam = \App\Models\Exam::query()->findOrFail($examId);
+        $baselineTransactionLevel = DB::transactionLevel();
         $transactionWasActive = false;
 
-        \App\Models\Exam::saving(function () use (&$transactionWasActive): void {
-            $transactionWasActive = DB::transactionLevel() > 0;
+        \App\Models\Exam::saving(function () use (&$transactionWasActive, $baselineTransactionLevel): void {
+            $transactionWasActive = DB::transactionLevel() > $baselineTransactionLevel;
         });
 
         $exam->name = 'Updated exam';
@@ -32,10 +33,11 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
     {
         $scope = $this->schoolScope();
         $examId = $this->createExam($scope);
+        $baselineTransactionLevel = DB::transactionLevel();
         $transactionWasActive = false;
 
-        \App\Models\Grade::saving(function () use (&$transactionWasActive): void {
-            $transactionWasActive = DB::transactionLevel() > 0;
+        \App\Models\Grade::saving(function () use (&$transactionWasActive, $baselineTransactionLevel): void {
+            $transactionWasActive = DB::transactionLevel() > $baselineTransactionLevel;
         });
 
         \App\Models\Grade::create([
