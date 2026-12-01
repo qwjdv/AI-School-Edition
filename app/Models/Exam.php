@@ -3,12 +3,28 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\ValidationException;
 
 class Exam extends Model
 {
+    /**
+     * Serialize exam changes with grade writes. This prevents a concurrent
+     * grade insert from racing an exam-total or identity update.
+     */
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options): bool {
+            if ($this->exists) {
+                self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
         static::saving(function (Exam $exam): void {

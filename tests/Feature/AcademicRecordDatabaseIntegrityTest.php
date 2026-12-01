@@ -11,6 +11,45 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_exam_model_updates_run_inside_a_parent_row_locking_transaction(): void
+    {
+        $scope = $this->schoolScope();
+        $examId = $this->createExam($scope);
+        $exam = \App\Models\Exam::query()->findOrFail($examId);
+        $baselineTransactionLevel = DB::transactionLevel();
+        $transactionWasActive = false;
+
+        \App\Models\Exam::saving(function () use (&$transactionWasActive, $baselineTransactionLevel): void {
+            $transactionWasActive = DB::transactionLevel() > $baselineTransactionLevel;
+        });
+
+        $exam->name = 'Updated exam';
+        $exam->save();
+
+        self::assertTrue($transactionWasActive);
+    }
+
+    public function test_grade_model_saves_run_inside_a_parent_row_locking_transaction(): void
+    {
+        $scope = $this->schoolScope();
+        $examId = $this->createExam($scope);
+        $baselineTransactionLevel = DB::transactionLevel();
+        $transactionWasActive = false;
+
+        \App\Models\Grade::saving(function () use (&$transactionWasActive, $baselineTransactionLevel): void {
+            $transactionWasActive = DB::transactionLevel() > $baselineTransactionLevel;
+        });
+
+        \App\Models\Grade::create([
+            'exam_id' => $examId,
+            'enrollment_id' => $scope['enrollment_id'],
+            'marks_obtained' => 85,
+            'status' => 'graded',
+        ]);
+
+        self::assertTrue($transactionWasActive);
+    }
+
     public function test_database_rejects_exam_with_zero_total_marks(): void
     {
         $scope = $this->schoolScope();
