@@ -80,7 +80,7 @@ class TimetableOverlapIntegrityTest extends TestCase
 
         $institutionId = DB::table('institutions')->insertGetId([
             'name' => 'Timetable Integrity School',
-            'code' => 'TT-'.str()->random(10),
+            'code' => 'TT-'.uniqid(),
             'status' => 'active',
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
