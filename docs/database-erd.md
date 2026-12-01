@@ -419,6 +419,7 @@ The migrations and model hooks currently enforce these core rules:
 Some protections are enforced in the application layer and are not expressed as ordinary foreign keys or database cross-table constraints:
 
 - Role-scope consistency is validated by the custom Eloquent pivot and SQLite/MySQL triggers on direct `user_roles` inserts/updates. A role's scope cannot be changed if existing assignments would become invalid; the composite branch foreign key also ensures branch/institution consistency.
+- Student interventions require the dedicated `interventions.view` permission to view and `interventions.manage` to create/update/manage. A parent or student having `risk.view` alone cannot view internal intervention records.
 - Audit old/new JSON payloads recursively redact credentials and personal identifiers such as email, phone, national ID, address, and birth date.
 
 These responsibilities must continue to be enforced through the approved application services whenever the corresponding write operations are exposed in the UI/API. Model hooks and custom pivots protect individual Eloquent model and pivot writes, including history deletion guards and audit-payload redaction. Direct SQL and bulk query-builder operations (such as `DB::table(...)->update()` or `Model::query()->delete()`) bypass model events and must be limited to migrations and controlled maintenance.
