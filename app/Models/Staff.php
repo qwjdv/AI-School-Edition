@@ -75,10 +75,18 @@ class Staff extends Model
             return true;
         }
 
+        $today = now()->toDateString();
+
         return DB::table('timetable_entries')
             ->join('teaching_assignments', 'teaching_assignments.id', '=', 'timetable_entries.teaching_assignment_id')
+            ->join('academic_years', 'academic_years.id', '=', 'teaching_assignments.academic_year_id')
             ->where('teaching_assignments.teacher_id', $this->getKey())
             ->where('timetable_entries.is_active', true)
+            ->whereDate('academic_years.end_date', '>=', $today)
+            ->where(function ($query) use ($today) {
+                $query->whereNull('timetable_entries.effective_until')
+                    ->orWhereDate('timetable_entries.effective_until', '>=', $today);
+            })
             ->exists();
     }
 
