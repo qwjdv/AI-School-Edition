@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Enrollment;
 use App\Models\LibraryBookCopy;
 use App\Models\LibraryLoan;
+use App\Models\Staff;
 use App\Models\StudentTransportAssignment;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
@@ -124,6 +125,61 @@ class TransportLibraryIntegrityTest extends TestCase
             self::fail('يجب منع سعة مركبة تساوي صفرًا.');
         } catch (ValidationException) {
             self::assertSame(1, (int) $vehicle->fresh()->capacity);
+        }
+    }
+
+    public function test_active_vehicle_requires_an_active_driver(): void
+    {
+        $scope = $this->school();
+        $driver = Staff::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'job_title' => 'Bus Driver',
+            'employment_status' => 'inactive',
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        TransportVehicle::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'driver_id' => $driver->id,
+            'plate_number' => 'INACTIVE-DRIVER-'.uniqid(),
+            'capacity' => 20,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_driver_cannot_be_deactivated_or_deleted_while_assigned_to_an_active_vehicle(): void
+    {
+        $scope = $this->school();
+        $driver = Staff::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'job_title' => 'Bus Driver',
+            'employment_status' => 'active',
+        ]);
+        TransportVehicle::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'driver_id' => $driver->id,
+            'plate_number' => 'ACTIVE-DRIVER-'.uniqid(),
+            'capacity' => 20,
+            'status' => 'active',
+        ]);
+
+        try {
+            $driver->update(['employment_status' => 'suspended']);
+            self::fail('يجب منع تعطيل سائق مركبة نشطة.');
+        } catch (ValidationException) {
+            self::assertSame('active', $driver->fresh()->employment_status);
+        }
+
+        try {
+            $driver->delete();
+            self::fail('يجب منع حذف سائق مركبة نشطة.');
+        } catch (ValidationException) {
+            self::assertNotSoftDeleted('staff', ['id' => $driver->id]);
         }
     }
 
