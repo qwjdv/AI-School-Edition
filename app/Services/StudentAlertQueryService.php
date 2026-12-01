@@ -31,16 +31,20 @@ class StudentAlertQueryService
             return $query;
         }
 
-        return $query->where(function (Builder $visible) use ($roles, $user) {
+        $hasVisibilityRule = false;
+
+        $query->where(function (Builder $visible) use ($roles, $user, &$hasVisibilityRule) {
             foreach ($roles as $role) {
                 $institutionId = $role->pivot->institution_id;
                 $branchId = $role->pivot->branch_id;
 
-                if (!$institutionId || ($role->scope === 'branch' && !$branchId)) {
+                if (!$institutionId || !in_array($role->scope, ['institution', 'branch'], true)
+                    || ($role->scope === 'branch' && !$branchId)) {
                     continue;
                 }
 
                 if ($role->slug === 'parent') {
+                    $hasVisibilityRule = true;
                     $visible->orWhereHas('student', function (Builder $students) use ($user, $institutionId, $branchId, $role) {
                         $students->where('institution_id', $institutionId)
                             ->whereHas('guardians', function (Builder $guardians) use ($user, $institutionId) {
@@ -57,6 +61,7 @@ class StudentAlertQueryService
                 }
 
                 if ($role->slug === 'student') {
+                    $hasVisibilityRule = true;
                     $visible->orWhereHas('student', function (Builder $students) use ($user, $institutionId, $branchId, $role) {
                         $students->where('institution_id', $institutionId)
                             ->where('user_id', $user->id);
@@ -85,6 +90,7 @@ class StudentAlertQueryService
                         continue;
                     }
 
+                    $hasVisibilityRule = true;
                     $visible->orWhere(function (Builder $teacherAlerts) use ($institutionId, $branchId, $staffIds) {
                         $teacherAlerts->whereHas('student', function (Builder $students) use ($institutionId, $branchId) {
                             $students->where('institution_id', $institutionId)
@@ -111,6 +117,7 @@ class StudentAlertQueryService
                     continue;
                 }
 
+                $hasVisibilityRule = true;
                 $visible->orWhereHas('student', function (Builder $students) use ($role, $institutionId, $branchId) {
                     $students->where('institution_id', $institutionId);
 
@@ -120,5 +127,13 @@ class StudentAlertQueryService
                 });
             }
         });
+
+        // An empty nested where is omitted by Laravel's query builder.
+        // Fail closed when no eligible role produced a visibility condition.
+        if (!$hasVisibilityRule) {
+            $query->whereRaw('1 = 0');
+        }
+
+        return $query;
     }
 }
