@@ -131,7 +131,7 @@ class StudentRiskAssessmentDatabaseIntegrityTest extends TestCase
 
         $institutionId = DB::table('institutions')->insertGetId([
             'name' => 'Risk Bounds School',
-            'code' => 'RISK-'.str()->random(10),
+            'code' => 'RISK-'.uniqid(),
             'status' => 'active',
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
@@ -181,7 +181,7 @@ class StudentRiskAssessmentDatabaseIntegrityTest extends TestCase
         $studentId = DB::table('students')->insertGetId([
             'institution_id' => $institutionId,
             'branch_id' => $branchId,
-            'student_no' => 'ST-'.str()->random(10),
+            'student_no' => 'ST-'.uniqid(),
             'full_name' => 'Risk Bounds Student',
             'gender' => 'male',
             'status' => 'active',
