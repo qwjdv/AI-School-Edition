@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;\nuse Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Student extends Model
@@ -13,7 +13,7 @@ class Student extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'institution_id', 'branch_id', 'student_no', 'full_name', 'gender',
+        'user_id', 'institution_id', 'branch_id', 'student_no', 'full_name', 'gender',
         'birth_date', 'nationality', 'phone', 'address', 'photo_path', 'status', 'notes',
     ];
 
