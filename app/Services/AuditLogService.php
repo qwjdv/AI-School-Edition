@@ -46,13 +46,37 @@ class AuditLogService
             throw new InvalidArgumentException('حساب منفذ العملية غير محفوظ.');
         }
 
+        $subjectInstitutionId = $subject->getAttribute('institution_id');
+        $subjectBranchId = $subject->getAttribute('branch_id');
+
+        if ($subjectInstitutionId !== null) {
+            if ($institutionId !== null && (int) $subjectInstitutionId !== $institutionId) {
+                throw new InvalidArgumentException('المؤسسة المحددة لا تطابق مؤسسة السجل محل التدقيق.');
+            }
+
+            $institutionId ??= (int) $subjectInstitutionId;
+        }
+
+        if ($subjectBranchId !== null) {
+            if ($branchId !== null && (int) $subjectBranchId !== $branchId) {
+                throw new InvalidArgumentException('الفرع المحدد لا يطابق فرع السجل محل التدقيق.');
+            }
+
+            $branchId ??= (int) $subjectBranchId;
+        }
+
         if ($branchId !== null) {
             $branchInstitutionId = Branch::query()->whereKey($branchId)->value('institution_id');
 
-            if ($branchInstitutionId === null || $institutionId === null
-                || (int) $branchInstitutionId !== $institutionId) {
+            if ($branchInstitutionId === null) {
+                throw new InvalidArgumentException('الفرع المحدد غير موجود في سجل التدقيق.');
+            }
+
+            if ($institutionId !== null && (int) $branchInstitutionId !== $institutionId) {
                 throw new InvalidArgumentException('الفرع المحدد لا يتبع المؤسسة المحددة في سجل التدقيق.');
             }
+
+            $institutionId ??= (int) $branchInstitutionId;
         }
 
         return AuditLog::query()->create([
