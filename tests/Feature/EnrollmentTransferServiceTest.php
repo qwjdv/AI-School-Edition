@@ -98,7 +98,7 @@ class EnrollmentTransferServiceTest extends TestCase
         ]);
 
         try {
-            \\App\\Models\\EnrollmentTransfer::create([
+            \App\Models\EnrollmentTransfer::create([
                 'enrollment_id' => $scope['enrollment'],
                 'from_section_id' => $scope['current_section'],
                 'to_section_id' => $scope['target_section'],
