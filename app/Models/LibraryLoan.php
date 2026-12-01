@@ -19,6 +19,10 @@ class LibraryLoan extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'borrowed';
+        }
+
         $loanDate = $this->loan_date ? Carbon::parse($this->loan_date) : null;
         $dueDate = $this->due_date ? Carbon::parse($this->due_date) : null;
         $returnedAt = $this->returned_at ? Carbon::parse($this->returned_at) : null;
