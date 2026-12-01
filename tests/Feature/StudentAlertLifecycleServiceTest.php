@@ -6,6 +6,7 @@ use App\Models\Staff;
 use App\Models\StudentAlert;
 use App\Models\User;
 use App\Services\StudentAlertLifecycleService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
