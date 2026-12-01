@@ -62,6 +62,33 @@ class StudentRiskAssessmentDatabaseIntegrityTest extends TestCase
             ->update(['risk_score' => 101]);
     }
 
+    public function test_database_rejects_confidence_score_above_one_hundred_on_update(): void
+    {
+        $scope = $this->schoolScope();
+        $assessmentId = $this->createAssessment($scope);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('student_risk_assessments')
+            ->where('id', $assessmentId)
+            ->update(['confidence_score' => 100.01]);
+    }
+
+    public function test_database_rejects_reversed_assessment_period_on_update(): void
+    {
+        $scope = $this->schoolScope();
+        $assessmentId = $this->createAssessment($scope);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('student_risk_assessments')
+            ->where('id', $assessmentId)
+            ->update([
+                'period_start' => '2026-12-10',
+                'period_end' => '2026-12-01',
+            ]);
+    }
+
     public function test_database_accepts_boundary_values_and_nullable_assessment_period(): void
     {
         $scope = $this->schoolScope();
