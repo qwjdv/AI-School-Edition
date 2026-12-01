@@ -41,6 +41,19 @@ class AcademicRecordDatabaseIntegrityTest extends TestCase
         ]);
     }
 
+    public function test_database_rejects_reducing_exam_total_below_an_existing_grade(): void
+    {
+        $scope = $this->schoolScope();
+        $examId = $this->createExam($scope);
+        $this->createGrade($scope, $examId, ['marks_obtained' => 80]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('exams')->where('id', $examId)->update([
+            'total_marks' => 79,
+        ]);
+    }
+
     public function test_database_rejects_grade_above_exam_total_on_insert(): void
     {
         $scope = $this->schoolScope();
