@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Staff extends Model
 {
@@ -29,6 +31,55 @@ class Staff extends Model
         return [
             'hire_date' => 'date',
         ];
+    }
+
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(function () use ($options): bool {
+            if ($this->exists) {
+                static::withTrashed()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            if ($this->exists
+                && $this->isDirty('employment_status')
+                && $this->employment_status !== 'active'
+                && $this->hasActiveOperationalAssignments()) {
+                throw ValidationException::withMessages([
+                    'employment_status' => 'يجب إيقاف تكليفات التدريس ومركبات النقل النشطة قبل تعطيل الموظف.',
+                ]);
+            }
+
+            return parent::save($options);
+        });
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $staff): void {
+            if ($staff->hasActiveOperationalAssignments()) {
+                throw ValidationException::withMessages([
+                    'staff' => 'لا يمكن حذف موظف مرتبط بجدول تدريس أو مركبة نقل نشطة؛ أوقف التكليفات أولاً.',
+                ]);
+            }
+        });
+    }
+
+    private function hasActiveOperationalAssignments(): bool
+    {
+        $hasActiveVehicle = TransportVehicle::query()
+            ->where('driver_id', $this->getKey())
+            ->where('status', 'active')
+            ->exists();
+
+        if ($hasActiveVehicle) {
+            return true;
+        }
+
+        return DB::table('timetable_entries')
+            ->join('teaching_assignments', 'teaching_assignments.id', '=', 'timetable_entries.teaching_assignment_id')
+            ->where('teaching_assignments.teacher_id', $this->getKey())
+            ->where('timetable_entries.is_active', true)
+            ->exists();
     }
 
     public function institution(): BelongsTo
