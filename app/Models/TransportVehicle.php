@@ -19,6 +19,10 @@ class TransportVehicle extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'active';
+        }
+
         return DB::transaction(function () use ($options): bool {
             if ($this->status === 'active' && $this->driver_id) {
                 $driver = Staff::query()
