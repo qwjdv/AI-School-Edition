@@ -70,6 +70,49 @@ class EnrollmentTransferServiceTest extends TestCase
         ]);
     }
 
+    public function test_direct_model_transfer_rejects_a_full_target_section(): void
+    {
+        $scope = $this->school();
+        $now = now();
+        DB::table('sections')->where('id', $scope['target_section'])->update(['capacity' => 1]);
+
+        $otherStudent = DB::table('students')->insertGetId([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'student_no' => 'ST-FULL-'.uniqid(),
+            'full_name' => 'Existing Target Student',
+            'gender' => 'male',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('enrollments')->insert([
+            'student_id' => $otherStudent,
+            'branch_id' => $scope['branch'],
+            'section_id' => $scope['target_section'],
+            'academic_year_id' => $scope['academic_year'],
+            'enrollment_date' => '2026-09-01',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        try {
+            \\App\\Models\\EnrollmentTransfer::create([
+                'enrollment_id' => $scope['enrollment'],
+                'from_section_id' => $scope['current_section'],
+                'to_section_id' => $scope['target_section'],
+                'transfer_date' => '2026-10-01',
+                'reason' => 'Should be rejected',
+            ]);
+            self::fail('يجب منع النقل المباشر إلى شعبة ممتلئة.');
+        } catch (ValidationException) {
+            self::assertSame($scope['current_section'], (int) Enrollment::query()
+                ->findOrFail($scope['enrollment'])->section_id);
+            $this->assertDatabaseCount('enrollment_transfers', 0);
+        }
+    }
+
     public function test_enrollment_transfer_history_cannot_be_deleted(): void
     {
         $scope = $this->school();
