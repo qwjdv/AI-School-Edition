@@ -19,7 +19,24 @@ class TransportVehicle extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'active';
+        }
+
         return DB::transaction(function () use ($options): bool {
+            if ($this->status === 'active' && $this->driver_id) {
+                $driver = Staff::query()
+                    ->whereKey($this->driver_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($driver->employment_status !== 'active') {
+                    throw ValidationException::withMessages([
+                        'driver_id' => 'يجب إسناد المركبة النشطة إلى موظف نشط.',
+                    ]);
+                }
+            }
+
             if ($this->exists) {
                 self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             }

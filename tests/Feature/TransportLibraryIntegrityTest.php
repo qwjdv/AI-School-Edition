@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Enrollment;
 use App\Models\LibraryBookCopy;
 use App\Models\LibraryLoan;
+use App\Models\Staff;
 use App\Models\StudentTransportAssignment;
 use App\Models\TransportRoute;
 use App\Models\TransportVehicle;
@@ -124,6 +126,106 @@ class TransportLibraryIntegrityTest extends TestCase
         } catch (ValidationException) {
             self::assertSame(1, (int) $vehicle->fresh()->capacity);
         }
+    }
+
+    public function test_active_vehicle_requires_an_active_driver(): void
+    {
+        $scope = $this->school();
+        $driver = Staff::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'job_title' => 'Bus Driver',
+            'employment_status' => 'inactive',
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        TransportVehicle::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'driver_id' => $driver->id,
+            'plate_number' => 'INACTIVE-DRIVER-'.uniqid(),
+            'capacity' => 20,
+        ]);
+    }
+
+    public function test_driver_cannot_be_deactivated_or_deleted_while_assigned_to_an_active_vehicle(): void
+    {
+        $scope = $this->school();
+        $driver = Staff::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'job_title' => 'Bus Driver',
+            'employment_status' => 'active',
+        ]);
+        TransportVehicle::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'driver_id' => $driver->id,
+            'plate_number' => 'ACTIVE-DRIVER-'.uniqid(),
+            'capacity' => 20,
+            'status' => 'active',
+        ]);
+
+        try {
+            $driver->update(['employment_status' => 'suspended']);
+            self::fail('يجب منع تعطيل سائق مركبة نشطة.');
+        } catch (ValidationException) {
+            self::assertSame('active', $driver->fresh()->employment_status);
+        }
+
+        try {
+            $driver->delete();
+            self::fail('يجب منع حذف سائق مركبة نشطة.');
+        } catch (ValidationException) {
+            self::assertNotSoftDeleted('staff', ['id' => $driver->id]);
+        }
+    }
+
+    public function test_active_transport_assignment_requires_an_active_enrollment(): void
+    {
+        $scope = $this->school();
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+
+        $this->expectException(ValidationException::class);
+
+        StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+        ]);
+    }
+
+    public function test_enrollment_cannot_be_completed_until_active_transport_is_inactivated(): void
+    {
+        $scope = $this->school();
+        $assignment = StudentTransportAssignment::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'route_id' => $scope['route'],
+            'vehicle_id' => $scope['vehicle'],
+            'start_date' => '2026-09-01',
+            'status' => 'active',
+        ]);
+        $enrollment = Enrollment::query()->findOrFail($scope['enrollment']);
+
+        try {
+            $enrollment->update(['status' => 'completed']);
+            self::fail('يجب منع إنهاء التسجيل ما دام تكليف النقل نشطاً.');
+        } catch (ValidationException) {
+            self::assertSame('active', $enrollment->fresh()->status);
+        }
+
+        $assignment->update(['status' => 'inactive']);
+        $enrollment->update(['status' => 'completed']);
+
+        self::assertSame('completed', $enrollment->fresh()->status);
     }
 
     public function test_active_transport_assignment_history_cannot_be_deleted(): void
@@ -297,6 +399,65 @@ class TransportLibraryIntegrityTest extends TestCase
             $this->assertDatabaseHas('library_loans', ['id' => $loan->id]);
             self::assertSame('loaned', $copy->fresh()->status);
         }
+    }
+
+    public function test_new_borrowed_library_loan_requires_an_active_enrollment(): void
+    {
+        $scope = $this->school();
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'INACTIVE-ENROLLMENT-'.uniqid(),
+            'status' => 'available',
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+        ]);
+    }
+
+    public function test_existing_borrowed_loan_can_be_returned_after_enrollment_is_completed(): void
+    {
+        $scope = $this->school();
+        $copy = LibraryBookCopy::create([
+            'institution_id' => $scope['institution'],
+            'branch_id' => $scope['branch'],
+            'book_id' => $scope['book'],
+            'barcode' => 'RETURN-AFTER-EXIT-'.uniqid(),
+            'status' => 'available',
+        ]);
+        $loan = LibraryLoan::create([
+            'enrollment_id' => $scope['enrollment'],
+            'branch_id' => $scope['branch'],
+            'academic_year_id' => $scope['year'],
+            'copy_id' => $copy->id,
+            'loan_date' => '2026-10-01',
+            'due_date' => '2026-10-15',
+            'status' => 'borrowed',
+        ]);
+
+        DB::table('enrollments')
+            ->where('id', $scope['enrollment'])
+            ->update(['status' => 'completed']);
+
+        $loan->update([
+            'status' => 'returned',
+            'returned_at' => '2026-10-10',
+        ]);
+
+        self::assertSame('available', $copy->fresh()->status);
+        self::assertSame('returned', $loan->fresh()->status);
     }
 
     public function test_library_loan_date_must_fall_within_enrollment_academic_year(): void

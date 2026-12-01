@@ -23,6 +23,10 @@ class Enrollment extends Model
     public function save(array $options = []): bool
     {
         return DB::transaction(function () use ($options) {
+            if ($this->exists) {
+                self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            }
+
             if ($this->section_id) {
                 Section::query()->whereKey($this->section_id)->lockForUpdate()->firstOrFail();
             }
@@ -48,6 +52,19 @@ class Enrollment extends Model
                         'section_id' => 'يجب تغيير شعبة التسجيل من خلال خدمة النقل حتى يتم حفظ سجل الانتقال.',
                     ]);
                 }
+            }
+
+            if ($enrollment->exists
+                && $enrollment->isDirty('status')
+                && $enrollment->getOriginal('status') === 'active'
+                && $enrollment->status !== 'active'
+                && StudentTransportAssignment::query()
+                    ->where('enrollment_id', $enrollment->getKey())
+                    ->where('status', 'active')
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'يجب إيقاف تكليفات النقل النشطة قبل إنهاء أو إيقاف التسجيل الدراسي.',
+                ]);
             }
 
             if (!$enrollment->exists || $enrollment->isDirty('student_id')) {

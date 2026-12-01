@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Staff;
 use App\Models\TeachingAssignment;
 use App\Models\TimetableEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +24,32 @@ class TimetableOverlapIntegrityTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->entry($assignment, $scope['section_one'], '08:30', '09:30');
+    }
+
+    public function test_database_default_active_timetable_entries_still_enforce_overlap_rules(): void
+    {
+        $scope = $this->schoolScope();
+        $assignment = $this->assignment($scope['teacher_one'], $scope['section_one'], $scope);
+
+        $attributes = [
+            'teaching_assignment_id' => $assignment->id,
+            'section_id' => $scope['section_one'],
+            'day_of_week' => 1,
+            'starts_at' => '08:00',
+            'ends_at' => '09:00',
+            'effective_from' => '2026-09-01',
+        ];
+
+        $first = TimetableEntry::create($attributes);
+
+        $this->assertTrue((bool) $first->fresh()->is_active);
+
+        $this->expectException(ValidationException::class);
+
+        TimetableEntry::create(array_merge($attributes, [
+            'starts_at' => '08:30',
+            'ends_at' => '09:30',
+        ]));
     }
 
     public function test_overlapping_entries_for_the_same_teacher_are_rejected_across_sections(): void
@@ -49,6 +76,19 @@ class TimetableOverlapIntegrityTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->entry($secondAssignment, $scope['section_two'], '08:30', '09:30', 'Room 1');
+    }
+
+    public function test_teacher_cannot_be_deactivated_while_active_timetable_entries_exist(): void
+    {
+        $scope = $this->schoolScope();
+        $assignment = $this->assignment($scope['teacher_one'], $scope['section_one'], $scope);
+        $this->entry($assignment, $scope['section_one'], '08:00', '09:00');
+
+        $teacher = Staff::query()->findOrFail($scope['teacher_one']);
+
+        $this->expectException(ValidationException::class);
+
+        $teacher->update(['employment_status' => 'inactive']);
     }
 
     public function test_adjacent_entries_and_non_overlapping_effective_periods_are_allowed(): void

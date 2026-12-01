@@ -11,6 +11,12 @@ class TimetableIntegrityService
 {
     public function validate(TimetableEntry $entry): void
     {
+        if ($entry->is_active === null) {
+            $entry->is_active = $entry->exists
+                ? (bool) $entry->getOriginal('is_active')
+                : true;
+        }
+
         $day = filter_var($entry->day_of_week, FILTER_VALIDATE_INT);
         if ($day === false || $day < 0 || $day > 6) {
             $this->reject('day_of_week', 'يجب أن يكون يوم الحصة بين 0 و6.');

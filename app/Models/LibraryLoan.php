@@ -19,6 +19,10 @@ class LibraryLoan extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'borrowed';
+        }
+
         $loanDate = $this->loan_date ? Carbon::parse($this->loan_date) : null;
         $dueDate = $this->due_date ? Carbon::parse($this->due_date) : null;
         $returnedAt = $this->returned_at ? Carbon::parse($this->returned_at) : null;
@@ -45,6 +49,14 @@ class LibraryLoan extends Model
             $copy = LibraryBookCopy::query()->whereKey($this->copy_id)->lockForUpdate()->firstOrFail();
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
             $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
+
+            if ($this->status === 'borrowed'
+                && (!$this->exists || $this->isDirty('status'))
+                && $enrollment->status !== 'active') {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'لا يمكن إنشاء إعارة نشطة أو إعادة تفعيلها لتسجيل دراسي غير نشط.',
+                ]);
+            }
 
             if (!$loanDate || $loanDate->lt($year->start_date) || $loanDate->gt($year->end_date)
                 || ($enrollment->enrollment_date && $loanDate->lt($enrollment->enrollment_date))) {

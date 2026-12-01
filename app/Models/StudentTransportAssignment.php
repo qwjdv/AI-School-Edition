@@ -19,6 +19,10 @@ class StudentTransportAssignment extends Model
 
     public function save(array $options = []): bool
     {
+        if ($this->status === null) {
+            $this->status = $this->exists ? $this->getOriginal('status') : 'active';
+        }
+
         if (!$this->start_date || ($this->end_date && Carbon::parse($this->end_date)->lt(Carbon::parse($this->start_date)))) {
             throw ValidationException::withMessages(['end_date' => 'يجب إدخال تاريخ بداية صحيح، وألا يسبق تاريخ الانتهاء تاريخ البداية.']);
         }
@@ -28,6 +32,12 @@ class StudentTransportAssignment extends Model
             $enrollment = Enrollment::query()->whereKey($this->enrollment_id)->lockForUpdate()->firstOrFail();
             $vehicle = null;
             $year = AcademicYear::query()->whereKey($this->academic_year_id)->lockForUpdate()->firstOrFail();
+
+            if ($this->status === 'active' && $enrollment->status !== 'active') {
+                throw ValidationException::withMessages([
+                    'enrollment_id' => 'لا يمكن إسناد النقل النشط إلى تسجيل دراسي غير نشط.',
+                ]);
+            }
 
             if ($this->start_date && $enrollment->enrollment_date
                 && Carbon::parse($this->start_date)->lt($enrollment->enrollment_date)) {
