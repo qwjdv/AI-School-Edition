@@ -22,6 +22,10 @@ class TimetableIntegrityService
             $this->reject('ends_at', 'يجب أن يكون وقت نهاية الحصة بعد وقت بدايتها.');
         }
 
+        // Persist a canonical format so SQLite and MySQL compare TIME values consistently.
+        $entry->starts_at = $start;
+        $entry->ends_at = $end;
+
         $from = $entry->effective_from ? substr((string) $entry->effective_from, 0, 10) : null;
         $until = $entry->effective_until ? substr((string) $entry->effective_until, 0, 10) : null;
         if ($from && $until && $from > $until) {
@@ -59,8 +63,8 @@ class TimetableIntegrityService
         $overlaps = TimetableEntry::query()
             ->where('is_active', true)
             ->where('day_of_week', $day)
-            ->where('starts_at', '<', $end)
-            ->where('ends_at', '>', $start)
+            ->whereTime('starts_at', '<', $end)
+            ->whereTime('ends_at', '>', $start)
             ->when($entry->exists, fn ($query) => $query->where('id', '<>', $entry->id))
             ->where(function ($query) use ($from, $until) {
                 if ($from) {
