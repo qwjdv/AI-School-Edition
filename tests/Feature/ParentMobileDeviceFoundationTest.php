@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\DatabaseNotification;
 use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Models\UserDeviceToken;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ParentMobileDeviceFoundationTest extends TestCase
@@ -69,19 +71,30 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
     }
 
-    public function test_notification_delivery_is_linked_to_a_database_notification_and_device(): void
+    public function test_user_notifications_use_the_custom_database_notification_model(): void
     {
         $user = User::factory()->create();
-        $token = 'delivery-fcm-token-'.Str::random(40);
 
+        $notification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->assertInstanceOf(DatabaseNotification::class, $notification);
+        $this->assertInstanceOf(DatabaseNotification::class, $user->notifications()->first());
+    }
+
+    public function test_notification_delivery_history_survives_deleting_notification_and_device_without_losing_recipient(): void
+    {
+        $user = User::factory()->create();
         $device = UserDeviceToken::query()->create([
             'user_id' => $user->id,
             'platform' => 'android',
-            'token' => $token,
+            'token' => 'delivery-fcm-token-'.Str::random(40),
         ]);
 
         $notificationId = (string) Str::uuid();
-
         $user->notifications()->create([
             'id' => $notificationId,
             'type' => 'App\\Notifications\\StudentAlertNotification',
@@ -102,14 +115,13 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->assertSame($device->id, $delivery->deviceToken->id);
         $this->assertSame($user->id, $delivery->deviceToken->user_id);
 
-        // Delivery history survives deletion of an inbox item or device registration.
         $user->notifications()->whereKey($notificationId)->delete();
         $device->delete();
 
         $this->assertDatabaseHas('notification_deliveries', [
             'id' => $delivery->id,
             'notification_id' => null,
-            'recipient_user_id' => null,
+            'recipient_user_id' => $user->id,
             'user_device_token_id' => null,
         ]);
     }
@@ -118,12 +130,10 @@ class ParentMobileDeviceFoundationTest extends TestCase
     {
         $recipient = User::factory()->create();
         $deviceOwner = User::factory()->create();
-        $token = 'foreign-device-token-'.Str::random(40);
-
         $device = UserDeviceToken::query()->create([
             'user_id' => $deviceOwner->id,
             'platform' => 'android',
-            'token' => $token,
+            'token' => 'foreign-device-token-'.Str::random(40),
         ]);
 
         $notificationId = (string) Str::uuid();
@@ -133,7 +143,7 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'data' => ['kind' => 'student_alert'],
         ]);
 
-        $this->expectException(QueryException::class);
+        $this->expectException(ValidationException::class);
 
         NotificationDelivery::query()->create([
             'notification_id' => $notificationId,
@@ -144,15 +154,34 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
     }
 
+    public function test_delivery_cannot_reference_another_users_database_notification(): void
+    {
+        $recipient = User::factory()->create();
+        $notificationOwner = User::factory()->create();
+        $notification = $notificationOwner->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        NotificationDelivery::query()->create([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $recipient->id,
+            'user_device_token_id' => null,
+            'provider' => 'fcm',
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_revoking_a_device_keeps_its_registration_for_audit_and_excludes_it_from_active_scope(): void
     {
         $user = User::factory()->create();
-        $token = 'revoked-fcm-token-'.Str::random(40);
-
         $device = UserDeviceToken::query()->create([
             'user_id' => $user->id,
             'platform' => 'android',
-            'token' => $token,
+            'token' => 'revoked-fcm-token-'.Str::random(40),
         ]);
 
         $device->update(['revoked_at' => now()]);
