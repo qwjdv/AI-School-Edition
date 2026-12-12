@@ -224,6 +224,81 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
     }
 
+    public function test_database_rejects_delivery_rows_without_a_recipient(): void
+    {
+        $user = User::factory()->create();
+        $notification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('notification_deliveries')->insert([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => null,
+            'provider' => 'fcm',
+            'status' => 'pending',
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_database_rejects_clearing_a_live_delivery_recipient(): void
+    {
+        $user = User::factory()->create();
+        $notification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+        $delivery = NotificationDelivery::query()->create([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $user->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('notification_deliveries')
+            ->where('id', $delivery->id)
+            ->update(['recipient_user_id' => null]);
+    }
+
+    public function test_deleting_a_recipient_keeps_delivery_history_and_nulls_its_recipient_reference(): void
+    {
+        $user = User::factory()->create();
+        $notification = $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'android',
+            'token' => 'deleted-recipient-token-'.Str::random(40),
+        ]);
+        $delivery = NotificationDelivery::query()->create([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $user->id,
+            'user_device_token_id' => $device->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+        ]);
+
+        $user->delete();
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'id' => $delivery->id,
+            'notification_id' => $notification->id,
+            'recipient_user_id' => null,
+            'user_device_token_id' => null,
+        ]);
+    }
+
     public function test_database_rejects_direct_device_owner_changes(): void
     {
         $owner = User::factory()->create();
