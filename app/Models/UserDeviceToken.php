@@ -55,7 +55,7 @@ class UserDeviceToken extends Model
 
     public function deliveries(): HasMany
     {
-        return $this->hasMany(NotificationDelivery::class);
+        return $this->hasMany(NotificationDelivery::class, 'user_device_token_id');
     }
 
     public function scopeActive($query)
