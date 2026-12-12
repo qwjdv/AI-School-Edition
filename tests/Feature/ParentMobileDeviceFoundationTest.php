@@ -100,6 +100,16 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->assertSame($notificationId, $delivery->notification->id);
         $this->assertSame($device->id, $delivery->deviceToken->id);
         $this->assertSame($user->id, $delivery->deviceToken->user_id);
+
+        // Delivery history survives deletion of an inbox item or device registration.
+        $user->notifications()->whereKey($notificationId)->delete();
+        $device->delete();
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'id' => $delivery->id,
+            'notification_id' => null,
+            'user_device_token_id' => null,
+        ]);
     }
 
     public function test_revoking_a_device_keeps_its_registration_for_audit_and_excludes_it_from_active_scope(): void
