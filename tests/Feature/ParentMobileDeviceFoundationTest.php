@@ -7,6 +7,7 @@ use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Models\UserDeviceToken;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -190,6 +191,54 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $device->update(['user_id' => $otherUser->id]);
+    }
+
+
+    public function test_database_rejects_direct_delivery_writes_with_a_foreign_device_owner(): void
+    {
+        $recipient = User::factory()->create();
+        $deviceOwner = User::factory()->create();
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $deviceOwner->id,
+            'platform' => 'android',
+            'token' => 'direct-write-device-token-'.Str::random(40),
+        ]);
+
+        $notification = $recipient->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('notification_deliveries')->insert([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $recipient->id,
+            'user_device_token_id' => $device->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_database_rejects_direct_device_owner_changes(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $owner->id,
+            'platform' => 'android',
+            'token' => 'direct-owner-change-token-'.Str::random(40),
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('user_device_tokens')
+            ->where('id', $device->id)
+            ->update(['user_id' => $otherUser->id]);
     }
 
     public function test_revoking_a_device_keeps_its_registration_for_audit_and_excludes_it_from_active_scope(): void
