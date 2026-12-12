@@ -1,0 +1,126 @@
+<?php
+
+namespace Tests\\Feature;
+
+use App\\Models\\NotificationDelivery;
+use App\\Models\\User;
+use App\\Models\\UserDeviceToken;
+use Illuminate\\Database\\QueryException;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Str;
+use Tests\\TestCase;
+
+class ParentMobileDeviceFoundationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_can_register_multiple_encrypted_device_tokens(): void
+    {
+        $user = User::factory()->create();
+
+        $firstToken = 'fcm-token-one-'.Str::random(40);
+        $secondToken = 'fcm-token-two-'.Str::random(40);
+
+        $first = UserDeviceToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'android',
+            'token' => $firstToken,
+            'token_hash' => hash('sha256', $firstToken),
+            'device_name' => 'Android phone',
+            'last_seen_at' => now(),
+        ]);
+
+        $second = UserDeviceToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'ios',
+            'token' => $secondToken,
+            'token_hash' => hash('sha256', $secondToken),
+            'device_name' => 'iPhone',
+            'last_seen_at' => now(),
+        ]);
+
+        $this->assertSame($firstToken, $first->fresh()->token);
+        $this->assertSame($secondToken, $second->fresh()->token);
+        $this->assertNotSame(
+            $firstToken,
+            $first->getRawOriginal('token'),
+            'Push tokens must be encrypted at rest.'
+        );
+        $this->assertCount(2, $user->fresh()->deviceTokens);
+    }
+
+    public function test_a_push_token_hash_cannot_be_registered_twice(): void
+    {
+        $firstUser = User::factory()->create();
+        $secondUser = User::factory()->create();
+        $token = 'shared-fcm-token-'.Str::random(40);
+        $hash = hash('sha256', $token);
+
+        UserDeviceToken::query()->create([
+            'user_id' => $firstUser->id,
+            'platform' => 'android',
+            'token' => $token,
+            'token_hash' => $hash,
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        UserDeviceToken::query()->create([
+            'user_id' => $secondUser->id,
+            'platform' => 'android',
+            'token' => $token,
+            'token_hash' => $hash,
+        ]);
+    }
+
+    public function test_notification_delivery_is_linked_to_a_database_notification_and_device(): void
+    {
+        $user = User::factory()->create();
+        $token = 'delivery-fcm-token-'.Str::random(40);
+
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'android',
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+        ]);
+
+        $notificationId = (string) Str::uuid();
+
+        $user->notifications()->create([
+            'id' => $notificationId,
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert', 'audience' => 'guardian'],
+        ]);
+
+        $delivery = NotificationDelivery::query()->create([
+            'notification_id' => $notificationId,
+            'user_device_token_id' => $device->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+            'attempts' => 0,
+        ]);
+
+        $this->assertSame($notificationId, $delivery->notification->id);
+        $this->assertSame($device->id, $delivery->deviceToken->id);
+        $this->assertSame($user->id, $delivery->deviceToken->user_id);
+    }
+
+    public function test_revoking_a_device_keeps_its_registration_for_audit_and_excludes_it_from_active_scope(): void
+    {
+        $user = User::factory()->create();
+        $token = 'revoked-fcm-token-'.Str::random(40);
+
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'android',
+            'token' => $token,
+            'token_hash' => hash('sha256', $token),
+        ]);
+
+        $device->update(['revoked_at' => now()]);
+
+        $this->assertDatabaseHas('user_device_tokens', ['id' => $device->id]);
+        $this->assertSame(0, UserDeviceToken::query()->active()->count());
+    }
+}
