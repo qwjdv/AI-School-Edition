@@ -32,6 +32,21 @@ class NotificationDelivery extends Model
     protected static function booted(): void
     {
         static::saving(function (self $delivery): void {
+            if (
+                $delivery->recipient_user_id === null
+                && ($delivery->notification_id !== null || $delivery->user_device_token_id !== null)
+                && (
+                    !$delivery->exists
+                    || $delivery->isDirty('recipient_user_id')
+                    || $delivery->isDirty('notification_id')
+                    || $delivery->isDirty('user_device_token_id')
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'recipient_user_id' => 'يجب تحديد المستلم عند إنشاء أو تغيير مراجع سجل التسليم.',
+                ]);
+            }
+
             if ($delivery->user_device_token_id !== null) {
                 if ($delivery->recipient_user_id === null) {
                     throw ValidationException::withMessages([
