@@ -100,7 +100,7 @@ return new class extends Migration
                         AND NOT EXISTS (
                             SELECT 1 FROM notifications
                             WHERE notifications.id = NEW.notification_id
-                            AND notifications.notifiable_type = 'App\Models\User'
+                            AND notifications.notifiable_type = 'App\\Models\\User'
                             AND notifications.notifiable_id = NEW.recipient_user_id
                         )
                     ) THEN
@@ -131,7 +131,7 @@ return new class extends Migration
                         AND NOT EXISTS (
                             SELECT 1 FROM notifications
                             WHERE notifications.id = NEW.notification_id
-                            AND notifications.notifiable_type = 'App\Models\User'
+                            AND notifications.notifiable_type = 'App\\Models\\User'
                             AND notifications.notifiable_id = NEW.recipient_user_id
                         )
                     ) THEN
