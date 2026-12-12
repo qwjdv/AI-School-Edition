@@ -177,6 +177,21 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
     }
 
+    public function test_device_registration_cannot_be_reassigned_to_another_user(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $owner->id,
+            'platform' => 'android',
+            'token' => 'immutable-owner-token-'.Str::random(40),
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        $device->update(['user_id' => $otherUser->id]);
+    }
+
     public function test_revoking_a_device_keeps_its_registration_for_audit_and_excludes_it_from_active_scope(): void
     {
         $user = User::factory()->create();
