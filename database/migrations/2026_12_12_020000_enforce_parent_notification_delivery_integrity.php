@@ -50,7 +50,7 @@ return new class extends Migration
                             SELECT 1 FROM notifications
                             INNER JOIN users ON users.id = notifications.notifiable_id
                             WHERE notifications.id = NEW.notification_id
-                            AND notifications.notifiable_type = 'App\\Models\\User'
+                            AND notifications.notifiable_type = 'App\Models\User'
                         )
                     ))
                 ) OR (
@@ -136,7 +136,7 @@ return new class extends Migration
                                 SELECT 1 FROM notifications
                                 INNER JOIN users ON users.id = notifications.notifiable_id
                                 WHERE notifications.id = NEW.notification_id
-                                AND notifications.notifiable_type = 'App\\\\Models\\\\User'
+                                AND notifications.notifiable_type = 'App\\Models\\User'
                             )
                         ))
                     ) OR (
