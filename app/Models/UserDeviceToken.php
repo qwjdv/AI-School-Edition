@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Models;
+namespace App\Models;
 
-use Illuminate\\Database\\Eloquent\\Model;
-use Illuminate\\Database\\Eloquent\\Relations\\BelongsTo;
-use Illuminate\\Database\\Eloquent\\Relations\\HasMany;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class UserDeviceToken extends Model
 {
@@ -26,7 +26,6 @@ class UserDeviceToken extends Model
     protected function casts(): array
     {
         return [
-            // Keep the raw push token encrypted at rest; token_hash supports safe uniqueness checks.
             'token' => 'encrypted',
             'last_seen_at' => 'datetime',
             'revoked_at' => 'datetime',
