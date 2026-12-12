@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class UserDeviceToken extends Model
 {
@@ -12,7 +13,6 @@ class UserDeviceToken extends Model
         'user_id',
         'platform',
         'token',
-        'token_hash',
         'device_name',
         'last_seen_at',
         'revoked_at',
@@ -30,6 +30,22 @@ class UserDeviceToken extends Model
             'last_seen_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $device): void {
+            $token = $device->token;
+
+            if (!is_string($token) || trim($token) === '') {
+                throw ValidationException::withMessages([
+                    'token' => 'رمز الجهاز مطلوب.',
+                ]);
+            }
+
+            // Always derive the digest on the server; never trust a client-supplied hash.
+            $device->token_hash = hash('sha256', $token);
+        });
     }
 
     public function user(): BelongsTo
