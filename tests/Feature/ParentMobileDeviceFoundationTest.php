@@ -114,6 +114,8 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->assertSame($user->id, $delivery->recipient->id);
         $this->assertSame($device->id, $delivery->deviceToken->id);
         $this->assertSame($user->id, $delivery->deviceToken->user_id);
+        $this->assertSame(1, $device->deliveries()->count());
+        $this->assertSame(1, $user->notifications()->first()->deliveries()->count());
 
         $user->notifications()->whereKey($notificationId)->delete();
         $device->delete();
