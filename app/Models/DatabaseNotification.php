@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Models;
+namespace App\Models;
 
-use Illuminate\\Notifications\\DatabaseNotification as BaseDatabaseNotification;
-use Illuminate\\Database\\Eloquent\\Relations\\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Notifications\DatabaseNotification as BaseDatabaseNotification;
 
 class DatabaseNotification extends BaseDatabaseNotification
 {
