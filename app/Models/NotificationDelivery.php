@@ -9,6 +9,7 @@ class NotificationDelivery extends Model
 {
     protected $fillable = [
         'notification_id',
+        'recipient_user_id',
         'user_device_token_id',
         'provider',
         'status',
@@ -25,6 +26,11 @@ class NotificationDelivery extends Model
             'attempts' => 'integer',
             'sent_at' => 'datetime',
         ];
+    }
+
+    public function recipient(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recipient_user_id');
     }
 
     public function deviceToken(): BelongsTo
