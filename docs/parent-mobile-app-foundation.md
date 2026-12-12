@@ -30,9 +30,10 @@ Stores push-capable devices registered by an authenticated user. It is user-scop
 
 Tracks the delivery attempt for a database notification to a particular registered device.
 
-- Each row references an existing Laravel database notification and a device registration.
+- Each row references an existing Laravel database notification, its recipient user, and a device registration.
+- A composite foreign key guarantees that the selected device belongs to the same user recorded as the notification recipient. The application must additionally verify that the polymorphic notification's notifiable user matches `recipient_user_id`.
 - A unique notification/device pair prevents duplicate delivery rows.
-- The notification and device foreign keys use `nullOnDelete`, so delivery history remains when an inbox item or device registration is deleted; the references become null.
+- The notification, recipient, and device references use `nullOnDelete`, so delivery history remains when an inbox item, user, or device registration is deleted; the references become null.
 - Status, attempts, provider message identifier, failure code/message, and sent time are retained.
 - This table is a delivery ledger; it does not send push notifications by itself.
 
