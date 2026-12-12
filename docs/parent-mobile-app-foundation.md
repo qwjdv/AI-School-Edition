@@ -32,6 +32,7 @@ Tracks the delivery attempt for a database notification to a particular register
 
 - Each row references an existing Laravel database notification and a device registration.
 - A unique notification/device pair prevents duplicate delivery rows.
+- The notification and device foreign keys use `nullOnDelete`, so delivery history remains when an inbox item or device registration is deleted; the references become null.
 - Status, attempts, provider message identifier, failure code/message, and sent time are retained.
 - This table is a delivery ledger; it does not send push notifications by itself.
 
