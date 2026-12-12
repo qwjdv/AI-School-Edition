@@ -66,6 +66,11 @@ class User extends Authenticatable
         return $this->hasMany(Student::class);
     }
 
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(UserDeviceToken::class);
+    }
+
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class, 'recorded_by');
