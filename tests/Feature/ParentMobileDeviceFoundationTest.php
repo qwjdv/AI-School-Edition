@@ -90,6 +90,7 @@ class ParentMobileDeviceFoundationTest extends TestCase
 
         $delivery = NotificationDelivery::query()->create([
             'notification_id' => $notificationId,
+            'recipient_user_id' => $user->id,
             'user_device_token_id' => $device->id,
             'provider' => 'fcm',
             'status' => 'pending',
@@ -97,6 +98,7 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
 
         $this->assertSame($notificationId, $delivery->notification->id);
+        $this->assertSame($user->id, $delivery->recipient->id);
         $this->assertSame($device->id, $delivery->deviceToken->id);
         $this->assertSame($user->id, $delivery->deviceToken->user_id);
 
@@ -107,7 +109,38 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->assertDatabaseHas('notification_deliveries', [
             'id' => $delivery->id,
             'notification_id' => null,
+            'recipient_user_id' => $user->id,
             'user_device_token_id' => null,
+        ]);
+    }
+
+    public function test_delivery_cannot_target_a_device_owned_by_another_user(): void
+    {
+        $recipient = User::factory()->create();
+        $deviceOwner = User::factory()->create();
+        $token = 'foreign-device-token-'.Str::random(40);
+
+        $device = UserDeviceToken::query()->create([
+            'user_id' => $deviceOwner->id,
+            'platform' => 'android',
+            'token' => $token,
+        ]);
+
+        $notificationId = (string) Str::uuid();
+        $recipient->notifications()->create([
+            'id' => $notificationId,
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        NotificationDelivery::query()->create([
+            'notification_id' => $notificationId,
+            'recipient_user_id' => $recipient->id,
+            'user_device_token_id' => $device->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
         ]);
     }
 
