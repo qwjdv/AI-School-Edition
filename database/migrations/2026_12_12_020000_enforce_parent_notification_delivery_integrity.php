@@ -14,6 +14,8 @@ return new class extends Migration
                 CREATE TRIGGER notification_deliveries_validate_insert
                 BEFORE INSERT ON notification_deliveries
                 WHEN (
+                    (NEW.recipient_user_id IS NULL AND (NEW.notification_id IS NOT NULL OR NEW.user_device_token_id IS NOT NULL))
+                ) OR (
                     NEW.user_device_token_id IS NOT NULL
                     AND (
                         NEW.recipient_user_id IS NULL
@@ -42,6 +44,16 @@ return new class extends Migration
                 CREATE TRIGGER notification_deliveries_validate_update
                 BEFORE UPDATE ON notification_deliveries
                 WHEN (
+                    (NEW.recipient_user_id IS NULL AND (
+                        NEW.user_device_token_id IS NOT NULL
+                        OR EXISTS (
+                            SELECT 1 FROM notifications
+                            INNER JOIN users ON users.id = notifications.notifiable_id
+                            WHERE notifications.id = NEW.notification_id
+                            AND notifications.notifiable_type = 'App\\Models\\User'
+                        )
+                    ))
+                ) OR (
                     NEW.user_device_token_id IS NOT NULL
                     AND (
                         NEW.recipient_user_id IS NULL
@@ -85,6 +97,8 @@ return new class extends Migration
                 FOR EACH ROW
                 BEGIN
                     IF (
+                        (NEW.recipient_user_id IS NULL AND (NEW.notification_id IS NOT NULL OR NEW.user_device_token_id IS NOT NULL))
+                    ) OR (
                         NEW.user_device_token_id IS NOT NULL
                         AND (
                             NEW.recipient_user_id IS NULL
@@ -116,6 +130,16 @@ return new class extends Migration
                 FOR EACH ROW
                 BEGIN
                     IF (
+                        (NEW.recipient_user_id IS NULL AND (
+                            NEW.user_device_token_id IS NOT NULL
+                            OR EXISTS (
+                                SELECT 1 FROM notifications
+                                INNER JOIN users ON users.id = notifications.notifiable_id
+                                WHERE notifications.id = NEW.notification_id
+                                AND notifications.notifiable_type = 'App\\\\Models\\\\User'
+                            )
+                        ))
+                    ) OR (
                         NEW.user_device_token_id IS NOT NULL
                         AND (
                             NEW.recipient_user_id IS NULL
