@@ -91,19 +91,6 @@ return new class extends Migration
             SQL);
 
             DB::unprepared(<<<'SQL'
-                CREATE TRIGGER notification_deliveries_clear_user_references
-                BEFORE DELETE ON users
-                FOR EACH ROW
-                BEGIN
-                    UPDATE notification_deliveries
-                    SET notification_id = NULL,
-                        recipient_user_id = NULL,
-                        user_device_token_id = NULL
-                    WHERE recipient_user_id = OLD.id;
-                END
-            SQL);
-
-            DB::unprepared(<<<'SQL'
                 CREATE TRIGGER user_device_tokens_owner_immutable
                 BEFORE UPDATE ON user_device_tokens
                 WHEN NEW.user_id IS NOT OLD.user_id
@@ -187,6 +174,19 @@ return new class extends Migration
                         SIGNAL SQLSTATE '45000'
                             SET MESSAGE_TEXT = 'Notification delivery recipient, device, and notification ownership must match.';
                     END IF;
+                END
+            SQL);
+
+            DB::unprepared(<<<'SQL'
+                CREATE TRIGGER notification_deliveries_clear_user_references
+                BEFORE DELETE ON users
+                FOR EACH ROW
+                BEGIN
+                    UPDATE notification_deliveries
+                    SET notification_id = NULL,
+                        recipient_user_id = NULL,
+                        user_device_token_id = NULL
+                    WHERE recipient_user_id = OLD.id;
                 END
             SQL);
 
