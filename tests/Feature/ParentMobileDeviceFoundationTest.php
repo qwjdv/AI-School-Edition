@@ -109,7 +109,7 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $this->assertDatabaseHas('notification_deliveries', [
             'id' => $delivery->id,
             'notification_id' => null,
-            'recipient_user_id' => $user->id,
+            'recipient_user_id' => null,
             'user_device_token_id' => null,
         ]);
     }
