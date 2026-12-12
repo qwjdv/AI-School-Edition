@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 class NotificationDelivery extends Model
 {
@@ -26,6 +27,45 @@ class NotificationDelivery extends Model
             'attempts' => 'integer',
             'sent_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $delivery): void {
+            if ($delivery->user_device_token_id !== null) {
+                if ($delivery->recipient_user_id === null) {
+                    throw ValidationException::withMessages([
+                        'recipient_user_id' => 'يجب تحديد مستلم عند إسناد محاولة التسليم إلى جهاز.',
+                    ]);
+                }
+
+                $device = UserDeviceToken::query()
+                    ->find($delivery->user_device_token_id);
+
+                if (!$device || (int) $device->user_id !== (int) $delivery->recipient_user_id) {
+                    throw ValidationException::withMessages([
+                        'user_device_token_id' => 'جهاز التسليم لا يتبع حساب المستلم المحدد.',
+                    ]);
+                }
+            }
+
+            if ($delivery->notification_id !== null && $delivery->recipient_user_id !== null) {
+                $notification = DatabaseNotification::query()
+                    ->find($delivery->notification_id);
+
+                if (
+                    $notification
+                    && (
+                        $notification->notifiable_type !== (new User())->getMorphClass()
+                        || (string) $notification->notifiable_id !== (string) $delivery->recipient_user_id
+                    )
+                ) {
+                    throw ValidationException::withMessages([
+                        'notification_id' => 'الإشعار لا يعود إلى حساب المستلم المحدد.',
+                    ]);
+                }
+            }
+        });
     }
 
     public function recipient(): BelongsTo
