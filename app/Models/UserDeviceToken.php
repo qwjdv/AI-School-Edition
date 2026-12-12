@@ -35,6 +35,12 @@ class UserDeviceToken extends Model
     protected static function booted(): void
     {
         static::saving(function (self $device): void {
+            if ($device->exists && $device->isDirty('user_id')) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'لا يمكن نقل تسجيل الجهاز إلى حساب مستخدم آخر.',
+                ]);
+            }
+
             $token = $device->token;
 
             if (!is_string($token) || trim($token) === '') {
