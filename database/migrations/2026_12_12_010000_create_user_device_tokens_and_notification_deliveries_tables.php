@@ -24,12 +24,6 @@ return new class extends Migration
 
             $table->timestamps();
 
-            // Required as the referenced key for the recipient/device composite foreign key.
-            $table->unique(
-                ['user_id', 'id'],
-                'user_device_tokens_user_id_id_unique'
-            );
-
             $table->index(
                 ['user_id', 'revoked_at'],
                 'user_device_tokens_user_active_index'
@@ -53,14 +47,9 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete();
 
-            $table->unsignedBigInteger('user_device_token_id')->nullable();
-
-            // The composite key prevents recording a delivery to another user's device.
-            $table->foreign(
-                ['recipient_user_id', 'user_device_token_id'],
-                'notification_deliveries_recipient_device_foreign'
-            )->references(['user_id', 'id'])
-                ->on('user_device_tokens')
+            $table->foreignId('user_device_token_id')
+                ->nullable()
+                ->constrained('user_device_tokens')
                 ->nullOnDelete();
 
             $table->string('provider', 30)->default('fcm');
