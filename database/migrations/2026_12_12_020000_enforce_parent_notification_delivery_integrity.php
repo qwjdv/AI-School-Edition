@@ -79,6 +79,31 @@ return new class extends Migration
             SQL);
 
             DB::unprepared(<<<'SQL'
+                CREATE TRIGGER notification_deliveries_clear_user_references
+                BEFORE DELETE ON users
+                BEGIN
+                    UPDATE notification_deliveries
+                    SET notification_id = NULL,
+                        recipient_user_id = NULL,
+                        user_device_token_id = NULL
+                    WHERE recipient_user_id = OLD.id;
+                END;
+            SQL);
+
+            DB::unprepared(<<<'SQL'
+                CREATE TRIGGER notification_deliveries_clear_user_references
+                BEFORE DELETE ON users
+                FOR EACH ROW
+                BEGIN
+                    UPDATE notification_deliveries
+                    SET notification_id = NULL,
+                        recipient_user_id = NULL,
+                        user_device_token_id = NULL
+                    WHERE recipient_user_id = OLD.id;
+                END
+            SQL);
+
+            DB::unprepared(<<<'SQL'
                 CREATE TRIGGER user_device_tokens_owner_immutable
                 BEFORE UPDATE ON user_device_tokens
                 WHEN NEW.user_id IS NOT OLD.user_id
@@ -186,6 +211,7 @@ return new class extends Migration
     public function down(): void
     {
         DB::unprepared('DROP TRIGGER IF EXISTS user_device_tokens_owner_immutable');
+        DB::unprepared('DROP TRIGGER IF EXISTS notification_deliveries_clear_user_references');
         DB::unprepared('DROP TRIGGER IF EXISTS notification_deliveries_validate_update');
         DB::unprepared('DROP TRIGGER IF EXISTS notification_deliveries_validate_insert');
     }
