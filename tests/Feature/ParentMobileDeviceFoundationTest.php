@@ -25,7 +25,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'android',
             'token' => $firstToken,
-            'token_hash' => hash('sha256', $firstToken),
             'device_name' => 'Android phone',
             'last_seen_at' => now(),
         ]);
@@ -34,13 +33,14 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'ios',
             'token' => $secondToken,
-            'token_hash' => hash('sha256', $secondToken),
             'device_name' => 'iPhone',
             'last_seen_at' => now(),
         ]);
 
         $this->assertSame($firstToken, $first->fresh()->token);
         $this->assertSame($secondToken, $second->fresh()->token);
+        $this->assertSame(hash('sha256', $firstToken), $first->fresh()->token_hash);
+        $this->assertSame(hash('sha256', $secondToken), $second->fresh()->token_hash);
         $this->assertNotSame(
             $firstToken,
             $first->getRawOriginal('token'),
@@ -60,7 +60,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $firstUser->id,
             'platform' => 'android',
             'token' => $token,
-            'token_hash' => $hash,
         ]);
 
         $this->expectException(QueryException::class);
@@ -82,7 +81,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'android',
             'token' => $token,
-            'token_hash' => hash('sha256', $token),
         ]);
 
         $notificationId = (string) Str::uuid();
@@ -115,7 +113,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $user->id,
             'platform' => 'android',
             'token' => $token,
-            'token_hash' => hash('sha256', $token),
         ]);
 
         $device->update(['revoked_at' => now()]);
