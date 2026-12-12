@@ -66,7 +66,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
             'user_id' => $secondUser->id,
             'platform' => 'android',
             'token' => $token,
-            'token_hash' => $hash,
         ]);
     }
 
