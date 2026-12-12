@@ -54,8 +54,6 @@ class ParentMobileDeviceFoundationTest extends TestCase
         $firstUser = User::factory()->create();
         $secondUser = User::factory()->create();
         $token = 'shared-fcm-token-'.Str::random(40);
-        $hash = hash('sha256', $token);
-
         UserDeviceToken::query()->create([
             'user_id' => $firstUser->id,
             'platform' => 'android',
