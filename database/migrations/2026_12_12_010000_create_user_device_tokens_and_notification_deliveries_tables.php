@@ -38,12 +38,14 @@ return new class extends Migration
             $table->id();
 
             $table->foreignUuid('notification_id')
+                ->nullable()
                 ->constrained('notifications')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->foreignId('user_device_token_id')
+                ->nullable()
                 ->constrained('user_device_tokens')
-                ->cascadeOnDelete();
+                ->nullOnDelete();
 
             $table->string('provider', 30)->default('fcm');
             $table->string('status', 20)->default('pending');
@@ -58,6 +60,10 @@ return new class extends Migration
             $table->unique(
                 ['notification_id', 'user_device_token_id'],
                 'notification_deliveries_notification_device_unique'
+            );
+            $table->index(
+                'user_device_token_id',
+                'notification_deliveries_device_index'
             );
             $table->index(
                 ['status', 'created_at'],
