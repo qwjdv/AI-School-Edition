@@ -312,6 +312,7 @@ erDiagram
     NOTIFICATION_DELIVERIES {
         bigint id PK
         uuid notification_id FK
+        bigint recipient_user_id FK
         bigint user_device_token_id FK
         string provider
         string status
