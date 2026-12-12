@@ -246,6 +246,57 @@ class ParentMobileDeviceFoundationTest extends TestCase
         ]);
     }
 
+    public function test_database_rejects_direct_delivery_writes_with_another_users_notification(): void
+    {
+        $recipient = User::factory()->create();
+        $notificationOwner = User::factory()->create();
+        $notification = $notificationOwner->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('notification_deliveries')->insert([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $recipient->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_database_rejects_changing_a_delivery_to_another_users_notification(): void
+    {
+        $recipient = User::factory()->create();
+        $notificationOwner = User::factory()->create();
+        $notification = $recipient->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+        $foreignNotification = $notificationOwner->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\StudentAlertNotification',
+            'data' => ['kind' => 'student_alert'],
+        ]);
+        $delivery = NotificationDelivery::query()->create([
+            'notification_id' => $notification->id,
+            'recipient_user_id' => $recipient->id,
+            'provider' => 'fcm',
+            'status' => 'pending',
+        ]);
+
+        $this->expectException(QueryException::class);
+
+        DB::table('notification_deliveries')
+            ->where('id', $delivery->id)
+            ->update(['notification_id' => $foreignNotification->id]);
+    }
+
     public function test_database_rejects_clearing_a_live_delivery_recipient(): void
     {
         $user = User::factory()->create();
