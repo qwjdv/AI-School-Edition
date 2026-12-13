@@ -1,6 +1,7 @@
 # AI School Edition — Database ERD
 
-This document describes the schema currently implemented by Laravel migrations on `master`.
+This document describes the schema on `feature/parent-mobile-app-foundation`, including the proposed parent mobile notification database foundation in PR #58. The two new tables are pending review and merge; until then, `master` remains at the previously approved 37-table application schema.
+
 It is the implementation reference for database work; it intentionally excludes Laravel's cache,
 queue, session, and password-reset infrastructure tables from the domain diagrams.
 
@@ -233,6 +234,9 @@ erDiagram
     STUDENTS ||--o{ STUDENT_BEHAVIOR_RECORDS : observed
     ENROLLMENTS o|--o{ STUDENT_BEHAVIOR_RECORDS : optionally_scoped
     USERS ||--o{ NOTIFICATIONS : receives
+    USERS ||--o{ USER_DEVICE_TOKENS : registers
+    NOTIFICATIONS ||--o{ NOTIFICATION_DELIVERIES : delivery_attempts
+    USER_DEVICE_TOKENS ||--o{ NOTIFICATION_DELIVERIES : target_device
     USERS ||--o{ AUDIT_LOGS : performs
 
     STUDENT_RISK_ASSESSMENTS {
@@ -294,6 +298,29 @@ erDiagram
         string notifiable_type
         bigint notifiable_id
         timestamp read_at
+    }
+    USER_DEVICE_TOKENS {
+        bigint id PK
+        bigint user_id FK
+        string platform
+        text token_encrypted
+        char token_hash UK
+        string device_name
+        timestamp last_seen_at
+        timestamp revoked_at
+    }
+    NOTIFICATION_DELIVERIES {
+        bigint id PK
+        uuid notification_id FK
+        bigint recipient_user_id FK
+        bigint user_device_token_id FK
+        string provider
+        string status
+        unsignedSmallInteger attempts
+        string provider_message_id
+        string failure_code
+        text failure_message
+        timestamp sent_at
     }
     AUDIT_LOGS {
         bigint id PK
@@ -429,6 +456,7 @@ These responsibilities must continue to be enforced through the approved applica
 - Attendance is stored against the enrollment, not a separate section column. A section-specific historical report derives the student's section from the dated transfer history.
 - Behavior observations may be linked to an enrollment or recorded as general student observations. Enrollment-linked observations are date-validated against the enrollment and its academic year; the risk assessment currently uses enrollment-linked observations only.
 - Soft-deleting a guardian does not physically remove guardian-student pivot history. Database triggers clear the primary flag and notification permission on those links, allowing a replacement primary guardian while preserving the historical relationship; access queries must continue to respect the guardian's active/deleted state.
+- **PR #58 (pending):** `USER_DEVICE_TOKENS` stores encrypted push-provider tokens for authenticated users, with a unique SHA-256 token hash and revocation timestamp. `NOTIFICATION_DELIVERIES` records provider delivery attempts for an existing database notification/device pair. These tables provide persistence only; they do not implement API authentication, Firebase delivery, retries, or a mobile application. Delivery references to a notification, recipient, and device are independently nullable with `ON DELETE SET NULL`, so deleting a notification or device registration preserves the delivery row and does not erase the recipient identity unless the recipient account itself is deleted. `User::notifications()` explicitly uses the custom `App\\Models\\DatabaseNotification` model. `NotificationDelivery` validates that the device belongs to `recipient_user_id` and that the polymorphic notification belongs to that same user before saving. These cross-record checks are enforced both by Eloquent validation and by SQLite/MySQL triggers on delivery inserts and updates. A separate database trigger also makes device ownership immutable after registration, including direct SQL and bulk query-builder updates. The triggers allow foreign-key `ON DELETE SET NULL` actions to preserve delivery history. A user-delete trigger clears the delivery's notification, recipient, and device references before account/device cascades run, while retaining the delivery ledger row. Direct attempts to clear a live recipient are rejected. The device-token model computes the token hash on the server and does not mass-assign the hash.
 
 ## Verification
 
